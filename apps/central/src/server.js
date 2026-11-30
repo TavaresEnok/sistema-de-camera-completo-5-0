@@ -4766,8 +4766,9 @@ function startServer() {
     !rotaLonga
     && ((url.startsWith('/api/') && !['/api/health', '/api/ready'].includes(url)) || url.startsWith('/install/'));
   const run = () => Promise.resolve(route(req, res));
+  const isBinaryBackup = req.method === 'POST' && url.split('?')[0] === '/api/agent/backup';
   const hasBody = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method || '');
-  const prepared = touchesDb && hasBody ? readBody(req) : Promise.resolve();
+  const prepared = touchesDb && hasBody && !isBinaryBackup ? readBody(req) : Promise.resolve();
   const started = prepared.then(() => {
     if (touchesDb && _dbGatePending >= MAX_DB_GATE_PENDING) {
       return json(req, res, 503, { error: 'central_busy', queuedMutations: _dbGatePending });

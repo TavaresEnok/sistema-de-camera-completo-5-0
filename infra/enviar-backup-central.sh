@@ -29,9 +29,9 @@ if [ -z "$CENTRAL" ] || [ -z "$ID" ] || [ -z "$CHAVE" ]; then
 fi
 
 enviar() {
-  # O mais recente pelo NOME, não pela data do arquivo: o nome carrega o
-  # carimbo em UTC e não muda se alguém copiar os arquivos de lugar.
-  arquivo="$(ls -1 "$PASTA"/*.dump 2>/dev/null | sort | tail -1 || true)"
+  # O mais recente por data de modificação: evita travar em arquivos com prefixo
+  # alfabeticamente maior (ex.: pre-update-*.dump > drac-postgres-*.dump).
+  arquivo="$(ls -1t "$PASTA"/*.dump 2>/dev/null | head -1 || true)"
   if [ -z "$arquivo" ]; then
     echo "$(date -u +%FT%TZ) nenhum backup em $PASTA ainda"
     return 0
