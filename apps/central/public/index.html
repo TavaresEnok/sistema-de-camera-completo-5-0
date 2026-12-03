@@ -648,58 +648,54 @@
       .technical-empty { padding: 24px 16px; color: var(--muted); text-align: center; font-size: 12px; line-height: 1.55; }
       .technical-article { --technical-accent-soft: color-mix(in srgb, var(--technical-accent) 10%, transparent);
         --technical-accent-line: color-mix(in srgb, var(--technical-accent) 30%, transparent); min-height: 520px; overflow: hidden; }
-      .technical-article-head { position: relative; padding: 26px 28px 21px; border-top: 3px solid var(--technical-accent); border-bottom: 1px solid var(--technical-accent-line);
-        }
-      .technical-eyebrow { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--technical-accent-line); border-radius: 99px;
-        padding: 4px 9px; background: var(--technical-accent-soft); color: var(--technical-accent); font-size: 10px; font-weight: 650; letter-spacing: .1em; text-transform: uppercase; }
-      .technical-eyebrow::before { content: ''; width: 6px; height: 6px; border-radius: 99px; background: currentColor; }
-      .technical-article-head h2 { margin-top: 8px; font-size: 25px; }
-      .technical-article-head p { margin: 8px 0 0; max-width: 82ch; color: var(--muted); line-height: 1.6; }
-      .technical-meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
-      .technical-meta li { border: 1px solid var(--technical-accent-line); border-radius: 99px; padding: 3px 8px; background: var(--technical-accent-soft);
-        color: var(--muted); font-family: var(--mono); font-size: 10.5px; }
-      .technical-content { padding: 25px 28px 32px; display: grid; gap: 16px; }
-      .technical-content p { margin: 0; max-width: 74ch; color: var(--muted); font-size: 13px; line-height: 1.75; }
-      .technical-content ul, .technical-content ol:not(.technical-flow) { margin: 0; padding-left: 22px; display: grid; gap: 8px; color: var(--muted); font-size: 12.5px; line-height: 1.65; }
+.technical-article-head { position: relative; padding: 28px 32px 20px; border-bottom: 1px solid var(--line-hair); }
+.technical-eyebrow { display: block; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+
+      .technical-article-head h2 { margin-top: 6px; font-size: 24px; line-height: 1.25; }
+      .technical-article-head p { margin: 8px 0 0; max-width: 70ch; color: var(--muted); font-size: 14px; line-height: 1.6; }
+      .technical-meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+.technical-meta li { color: var(--muted); font-family: var(--mono); font-size: 10.5px; }
+      .technical-meta li + li::before { content: "·"; margin-right: 6px; }
+      .technical-content { padding: 24px 32px 32px; display: grid; gap: 26px; max-width: 980px; }
+      .technical-content p { margin: 0; max-width: 72ch; color: var(--ink); font-size: 14px; line-height: 1.7; }
+      .technical-content ul, .technical-content ol:not(.technical-flow) { margin: 0; padding-left: 22px; display: grid; gap: 8px; color: var(--ink); font-size: 13.5px; line-height: 1.65; }
       .technical-content li::marker { color: var(--technical-accent); font-weight: 700; }
-      .technical-reading-block, .technical-visual-block { position: relative; border: 1px solid var(--line-hair); border-radius: var(--r-lg); background: var(--surface-soft); }
-      .technical-reading-block { max-width: 92ch; padding: 15px 17px 15px 20px; box-shadow: inset 3px 0 0 var(--technical-accent-line); }
-      .technical-reading-block:hover, .technical-visual-block:hover { border-color: var(--technical-accent-line); }
-      .technical-list-block { padding: 15px 18px 16px; }
-      .technical-block-label { display: flex; align-items: center; gap: 7px; margin-bottom: 11px; color: var(--technical-accent); font-size: 10px;
-        font-weight: 650; letter-spacing: .1em; text-transform: uppercase; }
-      .technical-block-label::before { content: ''; width: 16px; height: 2px; border-radius: 99px; background: currentColor; }
-      .technical-callout { position: relative; border: 1px solid var(--technical-accent-line); border-left: 3px solid var(--technical-accent); border-radius: var(--r-md);
-        background: var(--technical-accent-soft); padding: 14px 16px; max-width: 96ch; }
+.technical-reading-block, .technical-visual-block { position: relative; }
+.technical-reading-block { max-width: 76ch; }
+
+      .technical-list-block { padding: 0; }
+.technical-block-label { margin-bottom: 10px; color: var(--ink); font-size: 13px; font-weight: 600; }
+
+      .technical-callout { position: relative; border: 1px solid var(--line); border-left: 3px solid var(--brand); border-radius: var(--r-md);
+        background: var(--surface-soft); padding: 14px 16px; max-width: 76ch; }
       .technical-callout.warning { border-color: var(--amber-line); border-left-color: var(--amber); background: var(--amber-soft); }
       .technical-callout.danger { border-color: var(--red-line); border-left-color: var(--red); background: var(--red-soft); }
-      .technical-callout strong { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; color: var(--technical-accent); font-size: 12px; font-weight: 650; }
+      .technical-callout strong { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; color: var(--ink); font-size: 13px; font-weight: 600; }
       .technical-callout strong::before { content: '●'; font-size: 8px; }
       .technical-callout.warning strong { color: var(--amber); }
       .technical-callout.warning strong::before { content: '▲'; }
       .technical-callout.danger strong { color: var(--red); }
       .technical-callout.danger strong::before { content: '!'; display: grid; place-items: center; width: 15px; height: 15px; border: 1px solid currentColor; border-radius: 99px; font-size: 9px; }
-      .technical-callout span { color: var(--muted); font-size: 12px; line-height: 1.6; }
-      .technical-visual-block { padding: 14px; overflow: hidden; }
-      .technical-flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; margin: 0; padding: 0; list-style: none; counter-reset: technical-flow; }
-      .technical-flow > li { position: relative; counter-increment: technical-flow; flex: 1 1 145px; min-width: 0; border: 1px solid var(--technical-accent-line); border-radius: var(--r-md);
-        background: var(--technical-accent-soft); padding: 12px 26px 12px 42px; color: var(--muted); font-size: 11.5px; line-height: 1.5; }
-      .technical-flow > li::before { content: counter(technical-flow); position: absolute; left: 11px; top: 11px; width: 21px; height: 21px; display: grid;
-        place-items: center; border-radius: 7px; background: var(--technical-accent); color: var(--page); font-size: 10px; font-weight: 700; }
-      .technical-flow > li:not(:last-child)::after { content: '›'; position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
-        color: var(--brand-strong); font-size: 17px; }
+      .technical-callout span { color: var(--ink); font-size: 13px; line-height: 1.6; }
+      .technical-visual-block { overflow: hidden; }
+.technical-flow { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; counter-reset: technical-flow; max-width: 76ch; }
+.technical-flow > li { position: relative; counter-increment: technical-flow; padding: 0 0 16px 40px; color: var(--ink); font-size: 13.5px; line-height: 1.55; min-height: 26px; }
+.technical-flow > li::before { content: counter(technical-flow); position: absolute; left: 0; top: -1px; width: 24px; height: 24px; display: grid;
+        place-items: center; border-radius: 99px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font-size: 11px; font-weight: 600; }
+.technical-flow > li:not(:last-child)::after { content: ''; position: absolute; left: 12px; top: 25px; bottom: 1px; width: 1px; background: var(--line); }
       .technical-kv { display: grid; grid-template-columns: minmax(140px, .36fr) minmax(0, 1fr); border: 1px solid var(--technical-accent-line);
         border-radius: var(--r-md); overflow: hidden; }
-      .technical-kv dt, .technical-kv dd { margin: 0; padding: 10px 12px; border-bottom: 1px solid var(--line-hair); font-size: 11.5px; line-height: 1.55; }
-      .technical-kv dt { color: var(--technical-accent); font-weight: 600; background: var(--technical-accent-soft); }
+      .technical-kv dt, .technical-kv dd { margin: 0; padding: 10px 12px; border-bottom: 1px solid var(--line-hair); font-size: 13px; line-height: 1.55; }
+      .technical-kv dt { color: var(--ink); font-weight: 600; background: var(--surface-soft); }
       .technical-kv dd { color: var(--muted); }
       .technical-kv dt:last-of-type, .technical-kv dd:last-of-type { border-bottom: 0; }
-      .technical-table-wrap { overflow: auto; border: 1px solid var(--technical-accent-line); border-radius: var(--r-md); }
+      .technical-table-wrap { overflow: auto; border: 1px solid var(--line); border-radius: var(--r-md); }
       .technical-table { min-width: 620px; }
-      .technical-table th { position: static; background: var(--technical-accent-soft); color: var(--technical-accent); border-bottom-color: var(--technical-accent-line); }
-      .technical-table td { color: var(--muted); line-height: 1.55; vertical-align: top; }
-      .technical-table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--technical-accent) 3.5%, transparent); }
-      .technical-table tbody tr:hover td { background: var(--technical-accent-soft); }
+      .technical-table th { position: static; background: var(--surface-soft); color: var(--muted); border-bottom-color: var(--line); font-size: 11px; letter-spacing: .04em; }
+      .technical-table td { color: var(--muted); font-size: 13px; line-height: 1.55; vertical-align: top; }
+      .technical-table td:first-child { color: var(--ink); font-weight: 500; width: 30%; }
+      
+      .technical-table tbody tr:hover td { background: var(--surface-soft); }
       .technical-code { border: 1px solid var(--line); border-radius: var(--r-md); background: color-mix(in srgb, var(--surface-2) 82%, #000);
         padding: 12px 14px; overflow: auto; }
       .technical-code-label { display: block; margin-bottom: 7px; color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; }
@@ -967,8 +963,8 @@
         .technical-kv { grid-template-columns: 1fr; }
         .technical-kv dt { border-bottom: 0; padding-bottom: 3px; }
         .technical-kv dd { padding-top: 3px; }
-        .technical-flow { display: grid; gap: 22px; }
-        .technical-flow > li:not(:last-child)::after { content: '↓'; right: 50%; top: auto; bottom: -23px; transform: translateX(50%); }
+        .technical-flow > li { padding-left: 36px; }
+        .technical-flow > li:not(:last-child)::after { content: '↓'; display: none; }
         .technical-article-nav { display: grid; }
         .technical-article-nav button { max-width: none; width: 100%; }
       }
@@ -4664,14 +4660,14 @@
           return `<div class="technical-reading-block technical-list-block"><div class="technical-block-label">${label}</div><${tag}>${(block.items || []).map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</${tag}></div>`;
         }
         if (block.type === 'flow') {
-          return `<div class="technical-visual-block"><div class="technical-block-label">Fluxo de execução</div><ol class="technical-flow" aria-label="Fluxo em sequência">${(block.items || []).map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ol></div>`;
+          return `<div class="technical-visual-block"><div class="technical-block-label">Como funciona, passo a passo</div><ol class="technical-flow" aria-label="Fluxo em sequência">${(block.items || []).map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ol></div>`;
         }
         if (block.type === 'keyValue') {
           return `<div class="technical-visual-block"><div class="technical-block-label">Referência rápida</div><dl class="technical-kv">${(block.items || []).map((item) => `<dt>${escapeHtml(item?.[0])}</dt><dd>${escapeHtml(item?.[1])}</dd>`).join('')}</dl></div>`;
         }
         if (block.type === 'table') {
           const tableLabel = `Tabela: ${(block.columns || []).join(', ')}`;
-          return `<div class="technical-visual-block"><div class="technical-block-label">Matriz técnica</div><div class="technical-table-wrap"><table class="technical-table" aria-label="${escapeHtml(tableLabel)}"><thead><tr>${(block.columns || []).map((column) => `<th scope="col">${escapeHtml(column)}</th>`).join('')}</tr></thead><tbody>${(block.rows || []).map((row) => `<tr>${(row || []).map((cell) => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+          return `<div class="technical-visual-block"><div class="technical-block-label">${escapeHtml(block.title || 'Matriz técnica')}</div><div class="technical-table-wrap"><table class="technical-table" aria-label="${escapeHtml(tableLabel)}"><thead><tr>${(block.columns || []).map((column) => `<th scope="col">${escapeHtml(column)}</th>`).join('')}</tr></thead><tbody>${(block.rows || []).map((row) => `<tr>${(row || []).map((cell) => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
         }
         if (block.type === 'code') {
           return `<div class="technical-code"><div class="technical-code-label">${escapeHtml(block.label || 'Referência técnica')}</div><code>${escapeHtml(block.text)}</code></div>`;

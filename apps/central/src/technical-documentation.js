@@ -15,7 +15,7 @@ const paragraph = (text) => ({ type: 'paragraph', text });
 const callout = (tone, title, text) => ({ type: 'callout', tone, title, text });
 const list = (items, ordered = false) => ({ type: 'list', ordered, items });
 const steps = (items) => ({ type: 'steps', items });
-const table = (columns, rows) => ({ type: 'table', columns, rows });
+const table = (columns, rows, title = '') => ({ type: 'table', columns, rows, ...(title ? { title } : {}) });
 const keyValue = (items) => ({ type: 'keyValue', items });
 const flow = (items) => ({ type: 'flow', items });
 const code = (text, label = '') => ({ type: 'code', label, text });
@@ -46,33 +46,35 @@ const TECHNICAL_DOCUMENTATION = {
         article(
           'visao-geral',
           'Visão geral do sistema',
-          'O que o AjustCam é, quais problemas resolve e como seus componentes cooperam.',
+          'O que o S2Cam faz, como as peças de cada servidor se conectam e o que acontece quando uma delas para.',
           ['pnpm-workspace.yaml', 'apps/api/src/app.module.ts', 'infra/docker-compose.yml'],
           [
-            paragraph('O AjustCam é um VMS distribuído: recebe vídeo de câmeras IP, entrega imagem ao vivo, grava e indexa segmentos, detecta eventos, permite investigação e exportação e administra instalações remotas por uma Central separada. O sistema local continua sendo a autoridade sobre câmeras, usuários, gravações e reprodução daquela instalação.'),
+            paragraph('O S2Cam é um sistema de câmeras instalado no servidor de cada cliente. Ele recebe o vídeo das câmeras, mostra ao vivo, grava, detecta pessoas e veículos e avisa o operador. Cada servidor funciona sozinho. A Central, este painel, acompanha todos os clientes à distância, mas não guarda o vídeo de nenhum deles.'),
             flow([
-              'Câmera ou encoder publica/fornece RTSP, RTMP ou ONVIF',
-              'MediaMTX e go2rtc normalizam a origem e entregam WebRTC, HLS ou fluxos internos',
-              'API NestJS aplica autenticação, autorização, regras comerciais e coordena processos',
-              'PostgreSQL preserva metadados; Redis/BullMQ coordena trabalhos assíncronos',
-              'Web e Mobile apresentam ao vivo, playback, alarmes, investigação e administração',
-              'Central recebe heartbeat e aplica provisionamento e política da instalação',
+              'A câmera envia o vídeo ao servidor do cliente por RTSP, RTMP ou ONVIF.',
+              'O MediaMTX recebe o vídeo e o entrega ao navegador e ao aplicativo, por WebRTC ou HLS.',
+              'A API confere login, permissões e licença e coordena gravação, IA e alarmes.',
+              'O PostgreSQL guarda cadastros e o índice das gravações. O Redis organiza as tarefas em fila.',
+              'O painel web e o aplicativo mostram ao vivo, gravações, alarmes e eventos.',
+              'A cada minuto, o servidor envia um sinal à Central, que devolve licença, política de IA e configurações.',
             ]),
             table(
-              ['Componente', 'Responsabilidade principal', 'Pode operar sozinho?'],
+              ['Serviço', 'Para que serve', 'Se ele parar'],
               [
-                ['API', 'Regras, acesso, catálogo, coordenação de vídeo e jobs', 'Não; depende do banco e de serviços de mídia conforme o fluxo'],
-                ['Web', 'Interface principal do operador e administrador local', 'Não; consome a API'],
-                ['Mobile', 'Monitoramento e resposta móvel', 'Não; consome a API e mídia'],
-                ['MediaMTX/go2rtc', 'Ingestão e distribuição dos streams', 'Entrega mídia, mas não substitui regras e catálogo da API'],
-                ['Serviço de IA', 'Movimento e análises avançadas', 'Degrada sem impedir funções básicas que não dependem dele'],
-                ['Worker Go', 'Caminho legado/alternativo de gravação', 'Não é o gravador canônico atual'],
-                ['Central', 'Frota, contrato, provisionamento e suporte', 'É separada das instalações e não armazena o vídeo delas'],
+                ['Painel web (vms-web)', 'Tela do operador e do administrador no navegador.', 'Ninguém acessa pelo navegador. Câmeras e gravação continuam.'],
+                ['API (vms-api)', 'Regras, login, permissões, gravação e coordenação geral.', 'Painel e aplicativo param de funcionar. É o primeiro serviço a verificar.'],
+                ['Banco (vms-postgres)', 'Cadastros, usuários e índice das gravações.', 'A API deixa de responder.'],
+                ['Fila (vms-redis)', 'Tarefas em segundo plano, como exportações e agendamentos.', 'Exportações e tarefas agendadas ficam paradas.'],
+                ['Vídeo (vms-mediamtx)', 'Recebe as câmeras e entrega o ao vivo.', 'Tela preta no ao vivo.'],
+                ['IA (vms-ai-service)', 'Detecção de movimento, pessoas e veículos.', 'Sem detecção e sem avisos. Ao vivo e gravação continuam.'],
+                ['Backups (vms-postgres-backup e vms-backup-upload)', 'Cópia diária do banco e envio à Central.', 'Nada para na hora, mas o cliente fica sem cópia recente.'],
               ],
+              'Serviços de cada servidor',
             ),
-            callout('info', 'Regra de leitura', 'PostgreSQL é a verdade dos metadados; o arquivo físico ou objeto S3 é a verdade do conteúdo. Fluxos de gravação e retenção precisam manter as duas verdades conciliadas.'),
+            callout('info', 'Onde está cada informação', 'O banco PostgreSQL guarda os cadastros e o índice das gravações. O vídeo fica no disco do servidor ou no armazenamento S3. Gravação e limpeza precisam manter os dois sempre de acordo.'),
+            callout('warning', 'Antes de reiniciar', 'Reiniciar a API ou o banco interrompe o acesso por alguns segundos e pode cortar uma gravação em andamento. Reinicie primeiro só o serviço com problema; reiniciar tudo é o último recurso.'),
           ],
-          ['arquitetura', 'mapa', 'componentes'],
+          ['arquitetura', 'mapa', 'componentes', 'serviços', 'manutenção'],
         ),
         article(
           'topologia-runtime',
