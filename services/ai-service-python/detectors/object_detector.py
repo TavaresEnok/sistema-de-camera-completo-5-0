@@ -206,7 +206,7 @@ class ObjectDetector(Detector):
             f"{self.model_name}_openvino_int8_model",
             f"{self.model_name}_openvino_model_int8",
         ]
-        if input_size != self.input_size:
+        if input_size != 640:
             fp32_names = fp32_names[:1]
             int8_names = int8_names[:1]
         ordered_names = int8_names + fp32_names if self.requested_precision == "int8" else fp32_names + int8_names
@@ -321,19 +321,17 @@ class ObjectDetector(Detector):
 
     def _runtime_for_hint(self, input_size_hint: int | None) -> dict:
         requested_size = int(input_size_hint) if input_size_hint else self.input_size
-        requested_size = max(128, min(self.input_size, requested_size))
+        requested_size = max(128, requested_size)
         available = self._available_input_sizes()
         candidates = [size for size in available if size <= requested_size]
-        selected_size = max(candidates) if candidates else self.input_size
-        if selected_size not in available:
-            selected_size = self.input_size
+        selected_size = max(candidates) if candidates else min(available, default=self.input_size)
         self._last_selected_size = selected_size
         return self._ensure_runtime(selected_size)
 
     def load(self) -> None:
         if self.model is not None:
             return
-        runtime = self._ensure_runtime(self.input_size)
+        runtime = self._runtime_for_hint(None)
         self.model = runtime["model"]
         self.loaded_model_path = runtime["path"]
         self.loaded_precision = runtime["precision"]

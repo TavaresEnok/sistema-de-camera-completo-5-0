@@ -167,6 +167,16 @@ class TestObjectDetectorPostProcessing(unittest.TestCase):
         self.assertEqual([d.label for d in det.infer(self._frame(), allowed_classes={"person"})], ["pessoa"])
         self.assertEqual(det.active_class_ids, original_ids)
 
+    def test_tracker_drops_revoked_class_without_allocating_other_classes(self):
+        det = self._detector_with_output(self._policy_rows())
+        with mock.patch("detectors.object_detector.create_tracker") as create:
+            create.side_effect = lambda *args, **kwargs: mock.Mock(update=mock.Mock(return_value=[]))
+            det._track_people([], "camera", allowed_class_ids={PERSON_CLASS_ID, CAR_CLASS_ID})
+            self.assertEqual(set(det._trackers), {"camera:class:0", "camera:class:2"})
+            det._track_people([], "camera", allowed_class_ids={PERSON_CLASS_ID})
+            self.assertEqual(set(det._trackers), {"camera:class:0"})
+            self.assertEqual(create.call_count, 2)
+
     def test_policy_aliases_are_normalized_before_detector_filter(self):
         det = self._detector_with_output(self._policy_rows())
         self.assertEqual({d.label for d in det.infer(self._frame(), allowed_classes={"carro", "moto"})}, {"carro", "moto"})
@@ -411,9 +421,29 @@ class TestObjectDetectorPureLogic(unittest.TestCase):
             with open(xml, "w", encoding="utf-8") as handle:
                 handle.write("<net/>")
             det.explicit_model_path = xml
-            path, precision = det._resolve_model_xml(640)
+            path, precision = det._resolve_model_xml(det.input_size)
             self.assertEqual(path, xml)
             self.assertEqual(precision, "int8")  # "int8" no nome → precisão int8
+
+    def test_background_default_allows_larger_selected_camera_model(self):
+        det = ObjectDetector()
+        det.input_size = 512
+        with mock.patch.object(det, "_available_input_sizes", return_value=[640, 512, 416]), mock.patch.object(
+            det, "_ensure_runtime", side_effect=lambda size: size
+        ):
+            self.assertEqual(det._runtime_for_hint(None), 512)
+            self.assertEqual(det._runtime_for_hint(640), 640)
+
+    def test_background_default_falls_back_to_installed_legacy_model(self):
+        det = ObjectDetector()
+        det.input_size = 512
+        with mock.patch.object(det, "_available_input_sizes", return_value=[640]), mock.patch.object(
+            det, "_ensure_runtime", return_value={"model": object(), "path": "legacy.xml", "precision": "int8"}
+        ) as compile_model:
+            det.load()
+            compile_model.assert_called_once_with(640)
+        self.assertIn("yolo26n_int8_openvino_model", [os.path.basename(p) for p in det._candidate_model_dirs(640)])
+        self.assertNotIn("yolo26n_int8_openvino_model", [os.path.basename(p) for p in det._candidate_model_dirs(512)])
 
     def test_resolve_model_xml_sem_modelo_erra(self):
         det = ObjectDetector()
