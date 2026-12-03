@@ -13,7 +13,7 @@ from .region_proposal import MotionRegionPlanner, RegionConfig
 from .native_roi import NativeRoiConfig, choose_native_roi, project_native_crop, merge_native_crop
 from onnxruntime_session import inference_threading_status
 from runtime_profiles import GENERAL_PROFILE
-from inference_capacity import global_request_limit
+from inference_capacity import automatic_cpu_channels, global_request_limit
 from object_policy import filtrar_deteccoes_por_classe, normalizar_classe
 from detectors.escolha_de_modelo import TETO_DE_CPU_PADRAO, escolher_modelo
 from trackers import TrackerBackend, create_tracker, tracker_names
@@ -129,7 +129,7 @@ class ObjectDetector(Detector):
         self.openvino_performance_hint = str(GENERAL_PROFILE.get("openvino_performance_hint", "LATENCY") or "LATENCY").strip() or "LATENCY"
         self._runtime_lock = threading.Lock()
         self._runtimes: dict[int, dict] = {}
-        automatic_channels = threading_plan["available_threads"] // 2 if self.openvino_device.upper() == "CPU" else 1
+        automatic_channels = automatic_cpu_channels(threading_plan["available_threads"]) if self.openvino_device.upper() == "CPU" else 1
         self._global_request_limit = global_request_limit(GENERAL_PROFILE.get("global_infer_requests", 2), automatic_channels)
         self._global_requests = threading.BoundedSemaphore(self._global_request_limit)
         self._global_busy_drops = 0
@@ -372,7 +372,8 @@ class ObjectDetector(Detector):
                 self._riders[key] = associator
             return associator
 
-    def _track_people(self, detections: list[Detection], context_key: str, frame=None, timestamp=None) -> list[Detection]:
+    def _track_people(self, detections: list[Detection], context_key: str, frame=None, timestamp=None,
+                      allowed_class_ids: set[int] | None = None) -> list[Detection]:
         # 1) associação de piloto ANTES do tracker: promove pessoa fraca montada
         #    em moto/bicicleta forte e descarta as fracas não promovidas.
         association_candidates = [d for d in detections if (d.extra or {}).get("associationOnly")]
@@ -400,8 +401,11 @@ class ObjectDetector(Detector):
                 estimator = self._motion_estimators.setdefault(context_key, GlobalMotionEstimator())
             global_shift = estimator.estimate(frame)
 
+        tracking_classes = self.active_class_ids if allowed_class_ids is None else self.active_class_ids & allowed_class_ids
         with self._tracker_lock:
-            for cls in sorted(self.active_class_ids):
+            for cls in self.active_class_ids - tracking_classes:
+                self._trackers.pop(f"{context_key}:class:{cls}", None)
+            for cls in sorted(tracking_classes):
                 class_detections = grouped.get(cls, [])
                 tracker_key = f"{context_key}:class:{cls}"
                 backend = self._trackers.get(tracker_key)
@@ -698,7 +702,7 @@ class ObjectDetector(Detector):
             # Cached regions may belong to an earlier permission set.
             detections = filtrar_deteccoes_por_classe(detections, permitted)
         if GENERAL_PROFILE["persistent_track_id"] and context_key:
-            detections = self._track_people(detections, context_key, frame=frame, timestamp=timestamp)
+            detections = self._track_people(detections, context_key, frame=frame, timestamp=timestamp, allowed_class_ids=allowed_class_ids)
         if permitted is not None:
             # Tracking can coast previously allowed objects after revocation.
             detections = filtrar_deteccoes_por_classe(detections, permitted)

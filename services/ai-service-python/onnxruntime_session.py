@@ -105,12 +105,18 @@ def _worker_count(cpu_budget: int, default: int = _DEFAULT_WORKER_COUNT) -> int:
     return max(1, value)
 
 
+def cpu_thread_budget(available: int) -> int:
+    reserve_percent = _env_int("AI_CPU_RESERVE_PERCENT", _DEFAULT_RESERVE_PERCENT)
+    reserve_percent = max(0, min(_MAX_RESERVE_PERCENT, reserve_percent))
+    return max(1, available * (100 - reserve_percent) // 100)
+
+
 def inference_threading_status(worker_count: int | None = None) -> dict:
     detected = _available_cpu_threads()
     available = int(detected["available_threads"])
     reserve_percent = _env_int("AI_CPU_RESERVE_PERCENT", _DEFAULT_RESERVE_PERCENT)
     reserve_percent = max(0, min(_MAX_RESERVE_PERCENT, reserve_percent))
-    cpu_budget = max(1, int(math.floor(available * (100 - reserve_percent) / 100)))
+    cpu_budget = cpu_thread_budget(available)
 
     configured_workers = max(1, int(worker_count or _worker_count(cpu_budget)))
     override_value = _env_int("AI_INFERENCE_THREADS_OVERRIDE", 0)
@@ -146,6 +152,7 @@ def inference_threading_status(worker_count: int | None = None) -> dict:
         "effective_workers": effective_workers,
         "threads_per_worker": threads_per_worker,
         "openvino_inference_num_threads": openvino_threads,
+        "openvino_cpu_capacity_percent": round(100 * openvino_threads / available, 1),
         "total_inference_threads": total_threads,
         "within_budget": within_budget,
         "detected": detected,

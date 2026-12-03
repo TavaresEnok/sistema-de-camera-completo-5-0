@@ -230,7 +230,7 @@ GENERAL_PROFILE = {
     "precision": _env_str("GENERAL_PRECISION", "int8"),
     "analysis_width": _env_int("GENERAL_ANALYSIS_WIDTH", 960),
     "analysis_height": _env_int("GENERAL_ANALYSIS_HEIGHT", 540),
-    "imgsz": _env_int("GENERAL_IMGSZ", 640),
+    "imgsz": _env_int("GENERAL_IMGSZ", 512),
     "detection_fps": _env_float("GENERAL_DETECTION_FPS", 4.0),
     "motion_trigger": _env_str("GENERAL_MOTION_TRIGGER", "SYSTEM"),
     "event_debounce_seconds": _env_int("GENERAL_EVENT_DEBOUNCE_SECONDS", 10),
@@ -272,7 +272,7 @@ GENERAL_PROFILE = {
     "model_end2end": _env_bool("GENERAL_MODEL_END2END", True),
     "model_nms": _env_bool("GENERAL_MODEL_NMS", False),
     "openvino_device": _env_str("GENERAL_OPENVINO_DEVICE", "CPU"),
-    "openvino_performance_hint": _env_str("GENERAL_OPENVINO_PERFORMANCE_HINT", "LATENCY"),
+    "openvino_performance_hint": _env_str("GENERAL_OPENVINO_PERFORMANCE_HINT", "THROUGHPUT"),
 }
 
 

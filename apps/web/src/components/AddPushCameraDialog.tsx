@@ -58,7 +58,7 @@ export function AddPushCameraDialog({
   const accessToken = useAuthStore((s) => s.accessToken);
   const [nome, setNome] = useState('');
   const [privacy, setPrivacy] = useState(emptyCameraPrivacy);
-  const [notices, setNotices] = useState({ motionNoticeEnabled: false, objectNoticeEnabled: false, noticeSoundEnabled: false, noticeSound: 'attention', noticeDurationSeconds: 10, objectNoticeClasses: [] as string[], aiConfidence: 70 });
+  const [notices, setNotices] = useState({ motionNoticeEnabled: false, objectNoticeEnabled: false, noticeSoundEnabled: false, noticeSound: 'attention', noticeDurationSeconds: 10, objectNoticeClasses: [] as string[], aiConfidence: 45 });
   const { classes: allowed, motionAllowed, carregando: loadingCapabilities } = useClassesLiberadas();
   const [salvando, setSalvando] = useState(false);
   const [copiado, setCopiado] = useState<string | null>(null);
@@ -92,7 +92,7 @@ export function AddPushCameraDialog({
   const fechar = () => {
     if (salvando || vinculando) return;
     setPrivacy(emptyCameraPrivacy());
-    setNotices({ motionNoticeEnabled: false, objectNoticeEnabled: false, noticeSoundEnabled: false, noticeSound: 'attention', noticeDurationSeconds: 10, objectNoticeClasses: [], aiConfidence: 70 });
+    setNotices({ motionNoticeEnabled: false, objectNoticeEnabled: false, noticeSoundEnabled: false, noticeSound: 'attention', noticeDurationSeconds: 10, objectNoticeClasses: [], aiConfidence: 45 });
     setNome(''); setAlvo(null); setCopiado(null); setCameraId(null); setPendentes([]); setCaminhoManual('');
     onClose();
   };

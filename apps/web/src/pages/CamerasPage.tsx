@@ -386,7 +386,7 @@ function WizardModal({
     noticeSound: 'attention',
     noticeDurationSeconds: 10,
     objectNoticeClasses: [] as string[],
-    aiConfidence: 70,
+    aiConfidence: 45,
   });
   const [isSaving, setIsSaving] = useState(false);
   const [isTesting, setIsTesting] = useState(false);

@@ -761,11 +761,12 @@ export class AiManagerService implements OnModuleInit {
   }
 
   async getIntelligenceOverview(accessibleCameraIds?: string[]) {
-    const [settings, health, cameras, commercialAllowed] = await Promise.all([
+    const [settings, health, cameras, commercialAllowed, policy] = await Promise.all([
       this.getSettings(),
       this.aiService.getHealth(),
       this.camerasService.findAllInternal(),
       this.commercialPolicy.isAllowed('aiAdvanced').catch(() => false),
+      this.commercialPolicy.getPolicy().catch(() => null),
     ]);
 
     const allowedSet = Array.isArray(accessibleCameraIds) ? new Set(accessibleCameraIds) : null;
@@ -809,7 +810,7 @@ export class AiManagerService implements OnModuleInit {
         updatedAt: settings.updatedAt,
       },
       runtimePolicy: this.runtimePolicy(),
-      model: this.modelState(health, settings.mode),
+      model: this.modelState(health, settings.mode, classesPermitidas(policy)),
       summary: {
         totalCameras: cameraRows.length,
         onlineCameras: cameraRows.filter((camera) => camera.camera.online).length,
@@ -1129,9 +1130,14 @@ export class AiManagerService implements OnModuleInit {
     return items;
   }
 
-  private modelState(health: any, mode: string) {
+  private modelState(health: any, mode: string, allowedClasses: string[]) {
     const staticProfiles = health?.static_profiles ?? {};
     const selectedProfile = staticProfiles?.[mode] ?? staticProfiles?.general ?? {};
+    const generalProfile = staticProfiles.general ?? {};
+    const allowed = new Set(allowedClasses);
+    const profileClasses: string[] = Array.isArray(generalProfile.classes) ? generalProfile.classes : [];
+    const profileIds: number[] = Array.isArray(generalProfile.class_ids) ? generalProfile.class_ids : [];
+    const allowedIds = new Set(profileIds.filter((_, index) => allowed.has(profileClasses[index])));
     const registry = health?.model_registry ?? {};
     const detectors = registry?.detectors && typeof registry.detectors === 'object' ? registry.detectors : {};
     const detectorRows = Object.entries(detectors).map(([name, value]: [string, any]) => ({
@@ -1145,7 +1151,8 @@ export class AiManagerService implements OnModuleInit {
       poolBusyDrops: asNumber(value?.pool_busy_drops),
       inferenceThreads: asNullableNumber(value?.inference_threads),
       workers: asNullableNumber(value?.infer_workers),
-      classes: Array.isArray(value?.active_class_ids) ? value.active_class_ids : selectedProfile?.class_ids ?? [],
+      classes: (Array.isArray(value?.active_class_ids) ? value.active_class_ids : profileIds)
+        .filter((id: number) => allowedIds.has(id)),
       loadedModelPath: asString(value?.loaded_model_path),
       openvinoDevice: asString(value?.openvino_device),
       performanceHint: asString(value?.openvino_performance_hint),
@@ -1160,8 +1167,8 @@ export class AiManagerService implements OnModuleInit {
         analysisHeight: selectedProfile?.analysis_height ?? null,
         imgsz: selectedProfile?.imgsz ?? selectedProfile?.detector_size ?? null,
         detectionFps: selectedProfile?.detection_fps ?? null,
-        classes: Array.isArray(selectedProfile?.classes) ? selectedProfile.classes : [],
-        classIds: Array.isArray(selectedProfile?.class_ids) ? selectedProfile.class_ids : [],
+        classes: mode === 'general' ? profileClasses.filter((name) => allowed.has(name)) : [],
+        classIds: mode === 'general' ? [...allowedIds] : [],
         tracker: selectedProfile?.tracker ?? null,
         overlayMode: selectedProfile?.overlay_mode ?? null,
         overlayTtlMs: selectedProfile?.overlay_ttl_ms ?? null,
