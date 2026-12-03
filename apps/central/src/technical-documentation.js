@@ -970,6 +970,7 @@ const TECHNICAL_DOCUMENTATION = {
                 ['Evidence', 'Preservação, integridade e exportação de evidência.', 'Arquivo, assinatura e fila de exportação.'],
                 ['Alarms', 'Regras e ciclo OPEN/ACKED/RESOLVED.', 'Evento de origem e fila de notificação.'],
                 ['Notifications', 'Dispositivos push, mutes, entrega e recibos.', 'Provedor externo ou token de dispositivo.'],
+                ['NoticePolicies', 'Modo manual (auto/ligado/desligado) e horário dos avisos de detecção por câmera ou grupo; a câmera herda o horário do grupo.', 'Política gravada inválida ou fora do horário silencia o aviso da câmera.'],
                 ['Integrity', 'Reconciliação entre registros e mídia.', 'Acesso ao volume/S3 e escopo da varredura.'],
                 ['Investigations', 'Casos, bookmarks, itens e legal hold.', 'Autorização e itens de origem.'],
                 ['CameraGroups', 'Agrupamento, administração delegada e restrição.', 'Regras de grupo e associação de usuário/câmera.'],
