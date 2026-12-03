@@ -24,6 +24,10 @@ const SUCCEEDED = 'SUCCEEDED';
 const FAILED = 'FAILED';
 const TIMED_OUT = 'TIMED_OUT';
 const MAX_HISTORY = 40;
+// Um reinício precisa de tempo para o watchdog medir de novo o serviço. Repetir
+// a MESMA ação logo em seguida (duplo clique, duas abas) só derrubaria o serviço
+// outra vez antes de ele estabilizar.
+const RESTART_COOLDOWN_MS = 2 * 60 * 1000;
 
 function actionInfo(action) {
   return ACTIONS[String(action || '')] || null;
@@ -80,6 +84,12 @@ function enqueue(item, { id, action, requestedBy, targetCommit = null, now = new
   if (existing.some((operation) => operation.status === PENDING || operation.status === RUNNING)) {
     return { ok: false, error: 'operation_already_pending' };
   }
+  if (normalized !== 'update') {
+    const recent = existing.find((operation) => operation.action === normalized
+      && operation.status === SUCCEEDED && operation.finishedAt
+      && now.getTime() - new Date(operation.finishedAt).getTime() < RESTART_COOLDOWN_MS);
+    if (recent) return { ok: false, error: 'operation_cooldown', retryAfterMs: RESTART_COOLDOWN_MS - (now.getTime() - new Date(recent.finishedAt).getTime()) };
+  }
   const operation = {
     id,
     action: normalized,
@@ -130,6 +140,7 @@ module.exports = {
   SUCCEEDED,
   FAILED,
   TIMED_OUT,
+  RESTART_COOLDOWN_MS,
   actionInfo,
   normalizeAction,
   publicOperation,

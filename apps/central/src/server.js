@@ -2114,6 +2114,13 @@ async function handleQueueOperation(req, res, db, actor, installationId) {
     id: crypto.randomUUID(), action, requestedBy: actor.email,
     targetCommit: action === 'update' ? release.commit : null,
   });
+  if (!queued.ok && queued.error === 'operation_cooldown') {
+    const seconds = Math.max(1, Math.ceil(Number(queued.retryAfterMs || 0) / 1000));
+    return json(req, res, 409, {
+      error: queued.error,
+      message: `Esta ação acabou de ser executada. Aguarde ${seconds}s para a verificação automática medir o serviço antes de repetir.`,
+    });
+  }
   if (!queued.ok) {
     return json(req, res, 409, {
       error: queued.error,

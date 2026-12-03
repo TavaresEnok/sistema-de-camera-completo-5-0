@@ -7,6 +7,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import * as os from 'node:os';
 import { statfs, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { sanitizeInfraServices, type InfraServiceState } from './infra-services.helper';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { CryptoService } from '../common/crypto/crypto.service';
 import { sanitizeSensitiveText } from '../common/security/sensitive-text.helper';
@@ -601,6 +602,7 @@ export class CloudConnectorService implements OnModuleInit, OnModuleDestroy {
     selfHealed: string[];
     checkedAt: string | null;
     stale: boolean;
+    services: InfraServiceState[];
   } | null> {
     const file = join(recordingsRoot, '.monitor', 'runtime-status.json');
     try {
@@ -610,6 +612,7 @@ export class CloudConnectorService implements OnModuleInit, OnModuleDestroy {
         issues?: unknown;
         selfHealed?: unknown;
         checkedAt?: string;
+        services?: unknown;
       };
       const ageMs = Date.now() - st.mtimeMs;
       return {
@@ -618,6 +621,7 @@ export class CloudConnectorService implements OnModuleInit, OnModuleDestroy {
         selfHealed: Array.isArray(data.selfHealed) ? data.selfHealed.map(String) : [],
         checkedAt: data.checkedAt ?? null,
         stale: ageMs > 15 * 60 * 1000,
+        services: sanitizeInfraServices(data.services),
       };
     } catch {
       return null; // watchdog não instalado / arquivo ausente — silencioso
@@ -865,6 +869,7 @@ export class CloudConnectorService implements OnModuleInit, OnModuleDestroy {
               selfHealed: infraHealth.selfHealed,
               checkedAt: infraHealth.checkedAt,
               stale: infraHealth.stale,
+              services: infraHealth.services,
             }
           : null,
         alerts,

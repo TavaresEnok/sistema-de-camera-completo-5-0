@@ -110,12 +110,27 @@ heal_rtmp_service vms-rtmp-ingest rtmp-ingest
 # ── 1) CONTAINERS ────────────────────────────────────────────────────────────
 # Mede o estado DEPOIS da tentativa de autocura. RTMP faz parte do caminho
 # crítico: SRS e a ponte de autorização não podem falhar fora da supervisão.
+# Cada serviço também entra em `services` do status JSON: a Central mostra o
+# estado individual na aba Manutenção. Só campos de estado do Docker; nunca
+# variáveis de ambiente, comandos ou logs do container.
+services=()
 for container in vms-postgres vms-redis vms-mediamtx vms-rtmp-callback vms-rtmp-ingest vms-api vms-web vms-ai-service; do
-  state="$(docker inspect -f '{{.State.Status}}|{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$container" 2>/dev/null || true)"
+  details="$(docker inspect -f '{{.State.Status}}|{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}|{{.State.StartedAt}}|{{.RestartCount}}' "$container" 2>/dev/null || true)"
+  state="${details%|*|*}"
   case "$state" in
     running\|healthy|running\|none) ;;
     *) issues+=("container:$container:${state:-missing}") ;;
   esac
+  if [ -z "$details" ]; then
+    services+=("{\"name\":\"$container\",\"state\":\"missing\",\"health\":\"none\",\"startedAt\":null,\"restartCount\":null}")
+  else
+    IFS='|' read -r svc_status svc_health svc_started svc_restarts <<<"$details"
+    case "$svc_status" in created|running|restarting|removing|paused|exited|dead) ;; *) svc_status='unknown' ;; esac
+    case "$svc_health" in healthy|unhealthy|starting|none) ;; *) svc_health='none' ;; esac
+    case "$svc_started" in [0-9][0-9][0-9][0-9]-*) svc_started="\"${svc_started//[^0-9TZ:.-]/}\"" ;; *) svc_started='null' ;; esac
+    case "$svc_restarts" in ''|*[!0-9]*) svc_restarts='null' ;; esac
+    services+=("{\"name\":\"$container\",\"state\":\"$svc_status\",\"health\":\"$svc_health\",\"startedAt\":$svc_started,\"restartCount\":$svc_restarts}")
+  fi
 done
 
 # ── 2) SERVIÇOS HTTP internos ────────────────────────────────────────────────
@@ -421,7 +436,8 @@ cat > "$STATUS_FILE.tmp" <<JSON
   "checkedAt": "$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)",
   "diskUsedPercent": $json_disk,
   "selfHealed": $json_actions,
-  "issues": $json_issues
+  "issues": $json_issues,
+  "services": [$(IFS=,; printf '%s' "${services[*]:-}")]
 }
 JSON
 mv -f "$STATUS_FILE.tmp" "$STATUS_FILE"

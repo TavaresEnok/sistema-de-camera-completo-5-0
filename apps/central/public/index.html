@@ -581,6 +581,12 @@
       .deploy-step strong { display: block; font-size: 12.5px; font-weight: 500; }
       .deploy-step span { display: block; margin-top: 3px; color: var(--muted); font-size: 11.5px; line-height: 1.45; }
 
+      .services-table td { vertical-align: middle; }
+      .services-table .service-name { font-weight: 500; }
+      .service-row.svc-bad td:first-child { box-shadow: inset 3px 0 0 var(--red); }
+      .service-row.svc-warn td:first-child { box-shadow: inset 3px 0 0 var(--amber); }
+      .services-foot { border-top: 1px solid var(--line-hair); }
+      .panel.services-panel { margin-top: 16px; }
       .license-form { display: grid; gap: 12px; }
       .license-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
       .cards-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
@@ -4074,6 +4080,7 @@
                   <div class="subtext">O diagnóstico é sanitizado: não inclui chave de licença, token nem segredos.</div>`}
               </div>
             </section>
+            ${item.status === 'PENDING_INSTALL' ? '' : renderServicesPanel(item)}
             ${archivePanel}
           </div>
 
@@ -4324,6 +4331,9 @@
           maxRetentionDays: els.detail.querySelector('#license-max-retention').value.trim(),
         }));
         els.detail.querySelector('#copy-selected-diagnostics')?.addEventListener('click', () => copyDiagnosticsFor(item.id));
+        els.detail.querySelectorAll('[data-service-operation]').forEach((button) => button.addEventListener('click', () => {
+          void queueOperation(item.id, button.dataset.serviceOperation);
+        }));
         els.detail.querySelector('#copy-selected-installer')?.addEventListener('click', () => copyInstallerFor(item.id));
         els.detail.querySelector('#delete-pending-install')?.addEventListener('click', () => deletePendingInstallation(item.id));
         els.detail.querySelector('#ver-backups')?.addEventListener('click', () => verBackups(item.id));
@@ -5214,7 +5224,8 @@
         if (!item) return;
         const label = operationLabels[action] || action;
         const critical = action === 'restart_docker';
-        const confirmation = window.prompt(`${label} em ${displayName(item)}.\n\n${critical ? 'Isso reinicia o Docker do servidor e interrompe todos os serviços temporariamente.\n\n' : ''}Digite exatamente ${action} para confirmar:`, '');
+        const impact = OPERATION_IMPACT[action] || (critical ? 'Isso reinicia o Docker do servidor e interrompe todos os serviços temporariamente.' : '');
+        const confirmation = window.prompt(`${label} em ${displayName(item)}.\n\n${impact ? `${impact}\n\n` : ''}Digite exatamente ${action} para confirmar:`, '');
         if (confirmation !== action) {
           showToast('Ação cancelada: a confirmação não confere.', 'warn');
           return;
@@ -5231,6 +5242,127 @@
         } catch (error) {
           showToast(error?.message || 'Não foi possível registrar a ação.', 'bad');
         }
+      }
+      /* ── Serviços do servidor (aba Manutenção) ─────────────────────────
+         Estado vem do watchdog da instalação, via heartbeat. Watchdogs antigos
+         só mandam `issues`; nesse caso o estado é deduzido deles. Reiniciar usa
+         a MESMA fila de operações (lista fixa, uma por vez, confirmação na API).
+         Banco e Redis não têm reinício remoto: protegem os dados. */
+      const SERVICE_CATALOG = [
+        { name: 'vms-web', label: 'Painel web', role: 'Tela de acesso pelo navegador', action: 'restart_web' },
+        { name: 'vms-api', label: 'API', role: 'Login, regras, gravação e aplicativo', action: 'restart_api' },
+        { name: 'vms-mediamtx', label: 'Vídeo ao vivo', role: 'Recebe as câmeras e entrega o ao vivo', action: 'restart_mediamtx' },
+        { name: 'vms-ai-service', label: 'IA', role: 'Detecção de movimento, pessoas e veículos', action: 'restart_ai' },
+        { name: 'vms-rtmp-ingest', label: 'Entrada RTMP', role: 'Câmeras e apps que enviam vídeo por RTMP', action: 'restart_rtmp' },
+        { name: 'vms-rtmp-callback', label: 'Autorização RTMP', role: 'Libera quem pode publicar por RTMP', action: null, note: 'Recuperado automaticamente pelo watchdog' },
+        { name: 'vms-postgres', label: 'Banco de dados', role: 'Cadastros e índice das gravações', action: null, note: 'Sem reinício remoto, para proteger os dados' },
+        { name: 'vms-redis', label: 'Fila de tarefas', role: 'Exportações e tarefas agendadas', action: null, note: 'Sem reinício remoto, para proteger os dados' },
+      ];
+      const OPERATION_IMPACT = {
+        restart_web: 'O painel fica fora do ar por alguns segundos. Câmeras e gravação não são afetadas.',
+        restart_api: 'Painel e aplicativo ficam fora do ar por cerca de 30 segundos e gravações em andamento podem ter um corte curto.',
+        restart_mediamtx: 'O ao vivo de todas as câmeras cai por alguns segundos e reconecta sozinho.',
+        restart_rtmp: 'Câmeras e apps que enviam por RTMP reconectam em alguns segundos.',
+        restart_ai: 'A detecção fica parada por até 2 minutos enquanto os modelos carregam. Ao vivo e gravação continuam.',
+        restart_stack: 'Reinicia RTMP, vídeo, IA, API e painel, nessa ordem. O sistema fica fora do ar por 1 a 2 minutos. Banco e Redis não são reiniciados.',
+        restart_docker: 'Reinicia o Docker do servidor: TODOS os serviços, inclusive o banco, param por alguns minutos. Use só se o restante não resolver.',
+      };
+      function serviceRuntime(item) {
+        const health = item.metrics && item.metrics.infraHealth;
+        const heartbeatOk = item.status === 'ONLINE';
+        if (!health) return { known: false, reason: 'A verificação automática não está ativa nesta instalação.' };
+        if (!heartbeatOk) return { known: false, reason: 'A instalação está sem comunicação. O último estado conhecido pode estar desatualizado.' };
+        if (health.stale) return { known: false, reason: 'A verificação automática está parada há mais de 15 minutos.' };
+        return { known: true, health };
+      }
+      function serviceState(entry, runtime) {
+        if (!runtime.known) return { tone: 'neutral', text: 'Sem informação', detail: '' };
+        const { health } = runtime;
+        const issues = Array.isArray(health.issues) ? health.issues.map(String) : [];
+        const reported = Array.isArray(health.services) ? health.services.find((svc) => svc && svc.name === entry.name) : null;
+        const own = issues.filter((issue) => issue.startsWith(`container:${entry.name}:`));
+        const extra = issues.filter((issue) =>
+          (entry.name === 'vms-api' && issue === 'api:not-ready')
+          || (entry.name === 'vms-web' && issue === 'web:unreachable')
+          || (entry.name === 'vms-mediamtx' && issue.startsWith('live:'))
+          || (entry.name === 'vms-rtmp-ingest' && issue.startsWith('rtmp:')));
+        let tone = 'ok'; let text = 'Funcionando'; const details = [];
+        if (reported) {
+          if (reported.state === 'missing') { tone = 'neutral'; text = 'Não instalado'; }
+          else if (reported.state === 'restarting' || reported.health === 'starting') { tone = 'warn'; text = 'Iniciando'; }
+          else if (reported.state !== 'running') { tone = 'bad'; text = 'Parado'; }
+          else if (reported.health === 'unhealthy') { tone = 'bad'; text = 'Travado'; }
+          if (reported.startedAt && reported.state === 'running') {
+            const seconds = Math.max(0, Math.round((Date.now() - new Date(reported.startedAt).getTime()) / 1000));
+            details.push(`no ar há ${timeAgo(seconds)}`);
+          }
+          if (Number(reported.restartCount) > 0) details.push(`${reported.restartCount} reinício(s) automático(s)`);
+        } else if (own.length) {
+          const raw = own[0].split(':').slice(2).join(':');
+          tone = 'bad'; text = /unhealthy/.test(raw) ? 'Travado' : /missing/.test(raw) && !raw.includes('|') ? 'Não encontrado' : 'Parado';
+        }
+        if (extra.length) {
+          if (tone === 'ok') { tone = entry.name === 'vms-api' || entry.name === 'vms-web' ? 'bad' : 'warn'; text = tone === 'bad' ? 'Sem resposta' : 'Com alerta'; }
+          const ISSUE_TEXT = { 'api:not-ready': 'não responde à verificação', 'web:unreachable': 'não responde à verificação' };
+          details.push(...extra.map((issue) => ISSUE_TEXT[issue] || issue.replace(/^[a-z-]+:/, '')));
+        }
+        return { tone, text, detail: details.join(' · ') };
+      }
+      function serviceOperationFor(item, action) {
+        const ops = Array.isArray(item.operations) ? item.operations : [];
+        const active = ops.find((op) => op.status === 'PENDING' || op.status === 'RUNNING');
+        const recent = ops.find((op) => op.action === action && op.status === 'SUCCEEDED' && op.finishedAt
+          && Date.now() - new Date(op.finishedAt).getTime() < 120_000);
+        return { active, recent };
+      }
+      function renderServicesPanel(item) {
+        const runtime = serviceRuntime(item);
+        const agentOnline = agentIsOnline(item);
+        const ops = Array.isArray(item.operations) ? item.operations : [];
+        const active = ops.find((op) => op.status === 'PENDING' || op.status === 'RUNNING') || null;
+        const states = SERVICE_CATALOG.map((entry) => ({ entry, state: serviceState(entry, runtime) }));
+        const bad = states.filter((row) => row.state.tone === 'bad').length;
+        const warn = states.filter((row) => row.state.tone === 'warn').length;
+        const summary = !runtime.known ? ['neutral', 'Estado desconhecido']
+          : bad ? ['bad', `${bad} serviço(s) com problema`] : warn ? ['warn', `${warn} serviço(s) com alerta`] : ['ok', 'Todos funcionando'];
+        const checkedAt = runtime.health?.checkedAt || item.metrics?.infraHealth?.checkedAt;
+        const blockReason = !agentOnline ? 'O agente de manutenção desta instalação não está conectado.'
+          : active ? `Aguarde: ${operationLabels[active.action] || active.action} está ${active.status === 'RUNNING' ? 'em execução' : 'aguardando a instalação'}.` : '';
+        const rows = states.map(({ entry, state: st }) => {
+          let button = '';
+          if (entry.action) {
+            const { recent } = serviceOperationFor(item, entry.action);
+            const running = active && active.action === entry.action;
+            const disabled = !agentOnline || Boolean(active) || Boolean(recent);
+            const title = running ? 'Reiniciando…' : recent ? 'Reiniciado agora; aguardando nova verificação' : blockReason || `Reiniciar ${entry.label}`;
+            button = `<button class="sm${st.tone === 'bad' ? ' primary' : ''}" data-service-operation="${entry.action}" ${disabled ? 'disabled' : ''} title="${escapeHtml(title)}">${running ? 'Reiniciando…' : recent ? 'Reiniciado' : 'Reiniciar'}</button>`;
+          } else {
+            button = `<span class="subtext" style="margin:0">${escapeHtml(entry.note)}</span>`;
+          }
+          return `<tr class="service-row svc-${st.tone}">
+            <td><div class="cell-stack"><strong class="service-name">${escapeHtml(entry.label)}</strong><span class="subtext" style="margin:0">${escapeHtml(entry.role)}</span></div></td>
+            <td><span class="badge ${st.tone}">${escapeHtml(st.text)}</span>${st.detail ? `<div class="subtext">${escapeHtml(st.detail)}</div>` : ''}</td>
+            <td class="mono quiet">${escapeHtml(entry.name)}</td>
+            <td class="right">${button}</td>
+          </tr>`;
+        }).join('');
+        const lastOp = ops[0] || null;
+        const lastOpLine = lastOp ? `Última ação: ${escapeHtml(operationLabels[lastOp.action] || lastOp.action)} · <span class="badge ${operationTone(lastOp.status)}">${escapeHtml(operationStatusLabels[lastOp.status] || lastOp.status)}</span>${lastOp.requestedAt ? ` · ${escapeHtml(dtf.format(new Date(lastOp.requestedAt)))}` : ''}${lastOp.error ? ` · ${escapeHtml(lastOp.error)}` : ''}` : 'Nenhuma ação recente.';
+        return `<section class="panel services-panel">
+          <div class="panel-head"><div><div class="panel-title">Serviços do servidor</div>
+            <div class="panel-subtitle">${runtime.known ? `Verificado ${checkedAt ? escapeHtml(dtf.format(new Date(checkedAt))) : 'recentemente'} pela verificação automática` : escapeHtml(runtime.reason)}</div></div>
+            <div class="panel-head-actions"><span class="badge ${summary[0]}">${escapeHtml(summary[1])}</span>
+              <span class="badge ${agentOnline ? 'ok' : 'neutral'} plain">${agentOnline ? 'Agente conectado' : 'Agente não conectado'}</span></div></div>
+          <div class="table-wrap"><table class="services-table"><thead><tr><th>Serviço</th><th>Estado</th><th>Container</th><th class="right">Ação</th></tr></thead><tbody>${rows}</tbody></table></div>
+          <div class="detail-body services-foot">
+            <div class="subtext" style="margin:0 0 10px">${lastOpLine}</div>
+            <div class="license-actions">
+              <button data-service-operation="restart_stack" ${!agentOnline || active ? 'disabled' : ''} title="${escapeHtml(blockReason || OPERATION_IMPACT.restart_stack)}">Reiniciar todos os serviços da aplicação</button>
+              <button class="danger" data-service-operation="restart_docker" ${!agentOnline || active ? 'disabled' : ''} title="${escapeHtml(blockReason || OPERATION_IMPACT.restart_docker)}">Reiniciar Docker</button>
+            </div>
+            <div class="subtext">Reinicie primeiro só o serviço em vermelho. "Reiniciar todos" não mexe no banco nem no Redis. Uma ação por vez; o mesmo reinício só pode ser repetido depois de 2 minutos.</div>
+          </div>
+        </section>`;
       }
       function renderUpdates() {
         const list = document.querySelector('#updates-list');
