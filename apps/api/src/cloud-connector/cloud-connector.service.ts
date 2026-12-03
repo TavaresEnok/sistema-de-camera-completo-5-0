@@ -11,6 +11,7 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { CryptoService } from '../common/crypto/crypto.service';
 import { sanitizeSensitiveText } from '../common/security/sensitive-text.helper';
 import { AiManagerService } from '../ai/ai-manager.service';
+import { classesPermitidas } from '../ai/helpers/escopo-de-objeto.helper';
 import { AiService } from '../ai/ai.service';
 import { RecordingProcessManagerService } from '../recordings/recording-process-manager.service';
 import { StreamResourceAdvisorService } from '../camera-stream/stream-resource-advisor.service';
@@ -259,6 +260,19 @@ export class CloudConnectorService implements OnModuleInit, OnModuleDestroy {
           await this.applyManagedBranding(response.data.branding);
         }
         await this.enforceRuntimeRestrictions(restrictions);
+        const previousRestrictions = this.parseJsonSetting(previousSettings['cloud.restrictions'], {});
+        const aiPolicyKey = (policy: Record<string, unknown>) => JSON.stringify([
+          policy.aiObject,
+          classesPermitidas(policy).sort(),
+        ]);
+        if (restrictions.aiMotion !== false && restrictions.aiAdvanced !== false
+          && (restrictions.aiObject === true || restrictions.aiFace === true)
+          && (aiPolicyKey(previousRestrictions) !== aiPolicyKey(restrictions)
+            || payload.configState?.applyStatus === 'FAILED')) {
+          const ai = this.moduleRef.get(AiManagerService, { strict: false });
+          const result = await ai.syncAll();
+          if (result.error) throw new Error(result.error);
+        }
       } catch (applyFailure) {
         applyStatus = 'FAILED';
         applyError = sanitizeSensitiveText(applyFailure).slice(0, 500);
