@@ -183,8 +183,47 @@ test('a idade do último sinal NÃO é escrita dentro do html dos blocos', () =>
       !/timeAgo\(\s*(item|a|b)\.ageSeconds\s*\)/.test(corpo),
       `${nome} voltou a interpolar a idade no html — a assinatura fica instável e a tela pisca`,
     );
-    assert.ok(corpo.includes('data-idade='), `${nome} precisa emitir o span vazio de idade`);
   }
+  // `reasonsFor` devolve RÓTULO, não html: quem desenha escapa o texto. O span
+  // vazio da idade é emitido por quem desenha, a partir do id que vem como 3º
+  // elemento da razão.
+  assert.ok(!extrairFuncao('reasonsFor').includes('data-idade='), 'reasonsFor não deve montar html');
+  for (const nome of ['linhaOperacaoHtml', 'renderDetailHero', 'renderAttentionQueue', 'renderWall']) {
+    assert.ok(extrairFuncao(nome).includes('data-idade='), `${nome} precisa emitir o span vazio de idade`);
+  }
+});
+
+// ── A TAG APARECENDO COMO TEXTO NA TELA ─────────────────────────────────────
+//
+// A razão "sem sinal" devolvia `sem sinal <span data-idade="...">`. Os dois
+// lugares que a desenham escapam o rótulo (e devem mesmo, é nome vindo de
+// cadastro), então o operador lia a tag na tela, literalmente:
+//   sem sinal <span data-idade="demo-c"></span>
+test('nenhuma razão da fila de atenção devolve html no rótulo', () => {
+  const contexto = vm.createContext({});
+  vm.runInContext(
+    ['const number = (v) => Number(v) || 0;',
+     'const metric = () => 0;',
+     'const infraCritical = () => true;',
+     'const readinessStatus = () => "blocked";',
+     'const camIssues = () => 3;',
+     'const diskPercent = () => 97;',
+     'const configPending = () => true;',
+     'const motionFailsafe = () => 2;',
+     'const timeAgo = () => "2h";',
+     'const escapeHtml = (s) => String(s);',
+     extrairFuncao('reasonsFor'),
+     'this.fn = reasonsFor;'].join('\n'),
+    contexto,
+  );
+  const razoes = contexto.fn({ id: 'inst-a', status: 'OFFLINE', licenseStatus: 'SUSPENDED', ageSeconds: 7200, metrics: {} });
+  assert.ok(razoes.length, 'o cenário precisa produzir razões');
+  for (const [tom, texto, idadeId] of razoes) {
+    assert.ok(['bad', 'warn', 'neutral'].includes(tom), `tom inesperado: ${tom}`);
+    assert.ok(!/[<>]/.test(String(texto)), `a razão "${texto}" devolve html e seria escapada na tela`);
+    if (idadeId !== undefined) assert.equal(idadeId, 'inst-a', 'o 3º elemento é o id que o span de idade usa');
+  }
+  assert.ok(razoes.some(([, texto]) => texto === 'sem sinal'), 'a razão de sem sinal continua existindo');
 });
 
 test('atualizarIdades escreve TEXTO, nunca html', () => {

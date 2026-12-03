@@ -2753,7 +2753,12 @@
       function reasonsFor(item) {
         const out = [];
         if (item.status === 'PENDING_INSTALL') out.push(['neutral', 'aguardando instalação']);
-        else if (item.status !== 'ONLINE') out.push(['bad', `sem sinal <span data-idade="${escapeHtml(item.id)}"></span>`]);
+        // O texto fica SEM a idade: quem desenha emite o `<span data-idade>` vazio
+        // (3º elemento), que atualizarIdades preenche por textContent. Interpolar
+        // a idade aqui voltaria a instabilizar a assinatura de quem usa a guarda;
+        // devolver HTML pronto fazia a tag aparecer como texto, porque os dois
+        // consumidores escapam o rótulo.
+        else if (item.status !== 'ONLINE') out.push(['bad', 'sem sinal', item.id]);
         if (infraCritical(item)) out.push(['bad', 'infra crítica']);
         if (readinessStatus(item) === 'blocked') out.push(['bad', 'produção bloqueada']);
         const ci = camIssues(item);
@@ -2822,7 +2827,7 @@
               ${monogram(item)}
               <div style="min-width:0">
                 <div class="who">${escapeHtml(displayName(item))} <span class="quiet" style="font-weight:400;font-size:11.5px">· ${escapeHtml(item.id)}</span></div>
-                <div class="why">${reasons.slice(0, 4).map(([t, text]) => `<span class="badge ${t}">${escapeHtml(text)}</span>`).join('')}</div>
+                <div class="why">${reasons.slice(0, 4).map(([t, text, idadeId]) => `<span class="badge ${t}">${escapeHtml(text)}${idadeId ? ` <span data-idade="${escapeHtml(idadeId)}"></span>` : ''}</span>`).join('')}</div>
               </div>
             </div>
             <div class="go">abrir →</div>
@@ -5100,7 +5105,7 @@
             <div class="body">${monogram(item)}
               <div style="min-width:0">
                 <div class="who">${escapeHtml(displayName(item))} <span class="quiet" style="font-weight:400;font-size:12px">· ${escapeHtml(item.id)}</span></div>
-                <div class="why">${reasons.slice(0, 4).map(([tn, text]) => `<span class="badge ${tn}">${escapeHtml(text)}</span>`).join('')}</div>
+                <div class="why">${reasons.slice(0, 4).map(([tn, text, idadeId]) => `<span class="badge ${tn}">${escapeHtml(text)}${idadeId ? ` <span data-idade="${escapeHtml(idadeId)}"></span>` : ''}</span>`).join('')}</div>
               </div>
             </div>
             <div class="go">abrir →</div>
