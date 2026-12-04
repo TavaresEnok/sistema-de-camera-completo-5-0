@@ -20,6 +20,7 @@ export type UseAlarms = {
   total: number;
   loadMore: () => Promise<void>;
   reload: () => Promise<void>;
+  refreshRecent: () => void;
   ack: (alarm: Alarm) => Promise<void>;
   resolve: (alarm: Alarm) => Promise<void>;
   /** Falha na última carga — distingue "não há alarmes" de "não consegui perguntar". */
@@ -96,6 +97,10 @@ export function useAlarms(session: Session | null): UseAlarms {
   }, [identity]);
   const reload = useCallback(() => loadPage(false), [loadPage]);
   const loadMore = useCallback(() => loadPage(true), [loadPage]);
+  const refreshRecent = useCallback(() => {
+    // Preserve the operator’s place and offset while browsing older events.
+    if (!pending.current && offset.current <= PAGE_SIZE) void reload();
+  }, [reload]);
 
   const transition = useCallback(
     async (alarm: Alarm, action: 'ack' | 'resolve', optimisticStatus: Alarm['status'], failMessage: string) => {
@@ -108,16 +113,16 @@ export function useAlarms(session: Session | null): UseAlarms {
         });
         if (identityRef.current !== identity) return;
         setAlarms((current) => current.map((item) => (item.id === alarm.id ? { ...item, status: optimisticStatus } : item)));
-        if (offset.current <= PAGE_SIZE) void reload();
+        refreshRecent();
       } catch (error) {
         if (identityRef.current !== identity) return;
-        if (offset.current <= PAGE_SIZE) void reload();
+        refreshRecent();
         showAppNotice('Não foi possível atualizar o aviso', userFacingError(error, failMessage), 'error');
       } finally {
         if (identityRef.current === identity) transitions.current.delete(alarm.id);
       }
     },
-    [identity, reload],
+    [identity, refreshRecent],
   );
 
   const ack = useCallback(
@@ -135,12 +140,9 @@ export function useAlarms(session: Session | null): UseAlarms {
       return;
     }
     if (!foreground) return;
-    const interval = setInterval(() => {
-      // Preserve the operator’s place and offset while browsing older events.
-      if (!pending.current && offset.current <= PAGE_SIZE) void reload();
-    }, POLL_INTERVAL_MS);
+    const interval = setInterval(refreshRecent, POLL_INTERVAL_MS);
     return () => clearInterval(interval);
-  }, [session?.token, reload, foreground]);
+  }, [session?.token, refreshRecent, foreground]);
 
-  return { alarms, total, openAlarmCount, reload, loadMore, ack, resolve, erro, carregando };
+  return { alarms, total, openAlarmCount, reload, loadMore, refreshRecent, ack, resolve, erro, carregando };
 }

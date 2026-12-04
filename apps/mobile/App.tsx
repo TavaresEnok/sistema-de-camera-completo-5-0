@@ -230,7 +230,7 @@ function AppInner() {
   recordingDateRef.current = recordingDate;
   recordingsRef.current = recordings;
 
-  const { alarms, total: alarmsTotal, loadMore: loadMoreAlarms, openAlarmCount, reload: reloadAlarms, ack: ackAlarm, resolve: resolveAlarm, erro: alarmesErro, carregando: alarmesCarregando } = useAlarms(session?.user.mustChangePassword ? null : session);
+  const { alarms, total: alarmsTotal, loadMore: loadMoreAlarms, openAlarmCount, reload: reloadAlarms, refreshRecent: refreshRecentAlarms, ack: ackAlarm, resolve: resolveAlarm, erro: alarmesErro, carregando: alarmesCarregando } = useAlarms(session?.user.mustChangePassword ? null : session);
   const liveDetections = useLiveDetections(session?.user.mustChangePassword ? null : session, liveCamera != null && !activePlayback, liveCamera?.id ?? null);
 
   const operationalMessages = buildOperationalMessages(cameras, lastSyncError);
@@ -486,7 +486,7 @@ function AppInner() {
       }
       setHighlightedAlarmId(data.alarmId ?? null);
       setTab('alarmes');
-      void reloadAlarms();
+      refreshRecentAlarms();
       // O toque leva ao evento; vídeo atual não representa a ocorrência passada.
     });
     return () => {
@@ -749,7 +749,7 @@ function AppInner() {
       setCameras(data);
       setLastSyncError(null);
       setSelectedCameraId((current) => (current && data.some((camera) => camera.id === current) ? current : data[0]?.id ?? null));
-      void reloadAlarms();
+      refreshRecentAlarms();
       // Status sonda a cada 30s; posters têm renovação própria (3,5 min) para
       // não forçar dezenas de frames a cada ciclo silencioso.
       if (!quiet) void loadAllPosters(data);

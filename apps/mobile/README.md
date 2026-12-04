@@ -19,10 +19,9 @@ que ainda use HTTP, gere o app explicitamente com `ALLOW_CLEARTEXT_TRAFFIC=true`
 - Dashboard com cameras ja filtradas pelo backend conforme grupos/permissoes.
 - Ao vivo por HLS quando MediaMTX publicar `hlsUrl`.
 - Grid mobile com 1, 2 ou 4 cameras.
-- PTZ por camera quando a API retornar permissao `canControl`.
+- Movimento PTZ para câmeras compatíveis quando a API retornar permissão `canControl`. Presets e relés são operados no painel web.
 - Gravacao manual quando a API retornar permissao `canRecord`.
 - Playback com gravacoes do dia, abrir video e baixar/compartilhar MP4.
-- Alarme/relay apenas quando `/ptz/:cameraId/relays` retornar saida acionavel.
 - Cadastro privado por RTMP push ou RTSP pull, com descoberta local por ONVIF,
   mDNS, SSDP e busca limitada à sub-rede privada do telefone.
 - Edição e exclusão da câmera privada pelo proprietário, com limpeza do acervo
