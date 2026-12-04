@@ -486,7 +486,7 @@ function AppInner() {
       }
       setHighlightedAlarmId(data.alarmId ?? null);
       setTab('alarmes');
-      refreshRecentAlarms();
+      void reloadAlarms();
       // O toque leva ao evento; vídeo atual não representa a ocorrência passada.
     });
     return () => {
