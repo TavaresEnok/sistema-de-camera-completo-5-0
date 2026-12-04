@@ -41,7 +41,7 @@ import {
   saveStoredSession, setBiometricLoginEnabled,
 } from './src/services/sessionStore';
 import { authenticateWithBiometrics, getBiometricSupport } from './src/services/biometrics';
-import { registerForPush, subscribeToNotificationTaps, unregisterFromPush } from './src/services/push';
+import { registerForPush, subscribeToNotificationTaps, unregisterFromPush, type NotificationTap } from './src/services/push';
 import Constants from 'expo-constants';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { AppNoticeHost } from './src/components/AppNoticeHost';
@@ -138,10 +138,9 @@ function AppInner() {
   const [gravacaoSistemaOcupada, setGravacaoSistemaOcupada] = useState(false);
   const gravacaoSistemaLock = useRef(false);
   // Alertas neste aparelho: o push já funcionava, mas não havia como desligar.
-  const [pushHabilitado, setPushHabilitado] = useState(true);
-  const [pushSuportado, setPushSuportado] = useState(true);
-  const pushHabilitadoRef = useRef(true);
-  useEffect(() => { pushHabilitadoRef.current = pushHabilitado; }, [pushHabilitado]);
+  const [pushHabilitado, setPushHabilitado] = useState<boolean | null>(null);
+  const [pushSuportado, setPushSuportado] = useState(false);
+  const onNotificationTap = useRef<(data: NotificationTap) => void>(() => undefined);
   useEffect(() => { void lerPreferenciaDePush().then(setPushHabilitado); }, []);
   useEffect(() => {
     setGravacaoSistemaConhecida(false);
@@ -459,43 +458,40 @@ function AppInner() {
     };
   }, [session?.token, session?.apiUrl, permissionsRefreshNonce]);
 
-  // Push de alarmes + sessão expirada. Ao autenticar: registra o handler de 401
-  // (logout gracioso quando o token morre) e o aparelho para push; ao tocar na
-  // notificação, abre Alarmes e recarrega. Falha de push nunca quebra o app.
   useEffect(() => {
     if (!session) return;
-    const controller = new AbortController();
-    let disposed = false;
     setUnauthorizedHandler((requestToken) => {
       if (requestToken === sessionTokenRef.current) void logout(false);
     });
-    if (pushHabilitadoRef.current) {
-      void registerForPush(session.apiUrl, session.token, controller.signal).then((expoToken) => {
-        if (disposed && expoToken) void unregisterFromPush(session.apiUrl, session.token, expoToken);
-        // Token nulo = aparelho sem push (emulador, permissão negada). A tela
-        // diz isso, em vez de mostrar um botão que não faria nada.
-        if (!disposed) setPushSuportado(Boolean(expoToken));
-      });
+    return () => setUnauthorizedHandler(null);
+  }, [session?.token]);
+
+  useEffect(() => {
+    if (!session || session.user.mustChangePassword) return;
+    return subscribeToNotificationTaps((data) => onNotificationTap.current(data));
+  }, [sessionScope, session?.user.mustChangePassword]);
+
+  useEffect(() => {
+    if (!session || session.user.mustChangePassword || pushHabilitado === null) return;
+    if (!pushHabilitado) {
+      void unregisterFromPush(session.apiUrl, session.token);
+      return;
     }
-    const unsubscribe = subscribeToNotificationTaps((data) => {
-      if (data.tipo === 'alerta-de-grupo' && typeof data.groupId === 'string' && data.groupId) {
-        setLiveCamera(null);
-        setTab('central');
-        setPendingGroupId(data.groupId);
-        return;
-      }
-      setHighlightedAlarmId(data.alarmId ?? null);
-      setTab('alarmes');
-      void reloadAlarms();
-      // O toque leva ao evento; vídeo atual não representa a ocorrência passada.
+    const controller = new AbortController();
+    const register = () => {
+      void registerForPush(session.apiUrl, session.token, controller.signal).then((token) => {
+        if (!controller.signal.aborted) setPushSuportado(Boolean(token));
+      });
+    };
+    if (AppState.currentState === 'active') register();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') register();
     });
     return () => {
-      disposed = true;
       controller.abort();
-      setUnauthorizedHandler(null);
-      unsubscribe();
+      sub.remove();
     };
-  }, [session?.token]);
+  }, [session?.apiUrl, session?.token, session?.user.mustChangePassword, pushHabilitado]);
 
   // Orientação: o app é retrato; SÓ a tela ao vivo libera paisagem (gira ao deitar
   // o aparelho) e volta a travar em retrato ao sair.
@@ -702,13 +698,13 @@ function AppInner() {
     setTab('central');
     setRefreshing(false);
     setLastSyncError(null);
-    await clearStoredSession();
     if (previous) {
       void unregisterFromPush(previous.apiUrl, previous.token);
       if (revokeServer) {
         void request(previous.apiUrl, '/auth/logout', previous.token, { method: 'POST' }).catch(() => undefined);
       }
     }
+    await clearStoredSession();
   };
 
   const confirmLogout = () => Alert.alert(
@@ -1374,11 +1370,7 @@ function AppInner() {
 
   const mudarPreferenciaDePush = (habilitado: boolean) => {
     setPushHabilitado(habilitado);
-    pushHabilitadoRef.current = habilitado;
     void salvarPreferenciaDePush(habilitado);
-    if (!session) return;
-    if (habilitado) void registerForPush(session.apiUrl, session.token).then((t) => setPushSuportado(Boolean(t)));
-    else void unregisterFromPush(session.apiUrl, session.token);
   };
 
   const toggleRecording = async (camera: Camera) => {
@@ -1403,6 +1395,19 @@ function AppInner() {
         { text: 'Parar e sair', onPress: () => { void stopActiveClip(false).then(finish); } },
       ],
     );
+  };
+
+  onNotificationTap.current = (data) => {
+    leaveLive(() => {
+      if (data.tipo === 'alerta-de-grupo' && typeof data.groupId === 'string' && data.groupId) {
+        setTab('central');
+        setPendingGroupId(data.groupId);
+        return;
+      }
+      setHighlightedAlarmId(typeof data.alarmId === 'string' ? data.alarmId : null);
+      setTab('alarmes');
+      void reloadAlarms();
+    });
   };
 
   // Reproduz um clipe local ("Minhas gravações") no mesmo player, sem servidor.
@@ -1641,7 +1646,6 @@ function AppInner() {
       appStateRef.current = state;
       if (state === 'active') {
         void flushPushRemovals();
-        if (session && pushHabilitadoRef.current) void registerForPush(session.apiUrl, session.token);
         // Revalida permissões concedidas/revogadas pela Central sem exigir logout.
         if (session) setPermissionsRefreshNonce((current) => current + 1);
         if (session && !refreshing) void loadAll(true);
@@ -2041,7 +2045,7 @@ function AppInner() {
               onLogout={confirmLogout}
               onCamerasChanged={() => { void loadAll(true); }}
               facilityName={branding.facilityName}
-              pushEnabled={pushHabilitado}
+              pushEnabled={pushHabilitado === true}
               pushSupported={pushSuportado}
               onPushChange={mudarPreferenciaDePush}
             />
@@ -2057,7 +2061,7 @@ function AppInner() {
             onBiometricChange={(enabled) => { void changeBiometricPreference(enabled); }}
             onLogout={confirmLogout}
             onCamerasChanged={() => { void loadAll(true); }}
-            pushEnabled={pushHabilitado}
+            pushEnabled={pushHabilitado === true}
             pushSupported={pushSuportado}
             onPushChange={mudarPreferenciaDePush}
           />

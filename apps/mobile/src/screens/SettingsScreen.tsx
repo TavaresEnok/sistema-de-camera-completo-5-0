@@ -4,7 +4,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import Constants from 'expo-constants';
 import React, { useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { AddCameraSheet } from '../components/AddCameraSheet';
 import { Icon, type IconName } from '../components/Icon';
 import { useTheme } from '../theme/ThemeProvider';
@@ -143,21 +143,27 @@ export function SettingsScreen({
           iconBg={theme.accentBg}
           iconColor={theme.accent}
           title="Alertas neste aparelho"
-          subtitle={pushSupported
-            ? (pushEnabled ? 'Você recebe alarmes de movimento' : 'Desligado: nenhum alarme chega aqui')
-            : Platform.OS === 'ios' ? 'Alertas fora do app ainda indisponíveis no iPhone' : 'Indisponível neste aparelho'}
-          subtitleColor={pushSupported && !pushEnabled ? theme.warning : undefined}
+          subtitle={Platform.OS === 'ios' ? 'Alertas fora do app ainda indisponíveis no iPhone'
+            : !pushEnabled ? 'Desligado neste aparelho'
+            : pushSupported ? 'Aparelho registrado para receber alertas'
+            : 'Registro pendente. Confira a conexão e as permissões do celular.'}
+          subtitleColor={pushEnabled && !pushSupported ? theme.warning : undefined}
           theme={theme}
           right={(
             <Switch
-              value={pushEnabled && pushSupported}
-              disabled={!pushSupported || !onPushChange}
+              value={Platform.OS === 'android' && pushEnabled}
+              disabled={Platform.OS !== 'android' || !onPushChange}
               onValueChange={(next) => onPushChange?.(next)}
               trackColor={{ false: theme.border, true: theme.accent }}
               thumbColor={theme.surface}
             />
           )}
         />
+        {Platform.OS === 'android' && pushEnabled && !pushSupported && (
+          <Pressable accessibilityRole="button" onPress={() => { void Linking.openSettings().catch(() => undefined); }}>
+            <Text style={{ color: theme.accent, padding: 12 }}>Abrir permissões do celular</Text>
+          </Pressable>
+        )}
       </View>
 
 

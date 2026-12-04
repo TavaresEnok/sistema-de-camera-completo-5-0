@@ -44,7 +44,7 @@ export function flushPushRemovals(): Promise<void> {
     for (const item of snapshot.pending) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 4000);
-      let done = Date.now() - item.queuedAt > 7 * 24 * 60 * 60 * 1000;
+      let done = Date.now() - item.queuedAt > 30 * 24 * 60 * 60 * 1000;
       try {
         if (!done) {
           const result = await fetch(`${item.apiUrl}/notifications/devices/revoke`, {

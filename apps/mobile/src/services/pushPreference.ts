@@ -15,6 +15,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const CHAVE = 's2cam.push.habilitado';
+let pendingWrite: Promise<void> = Promise.resolve();
 
 export async function lerPreferenciaDePush(): Promise<boolean> {
   try {
@@ -26,10 +27,9 @@ export async function lerPreferenciaDePush(): Promise<boolean> {
   }
 }
 
-export async function salvarPreferenciaDePush(habilitado: boolean): Promise<void> {
-  try {
-    await AsyncStorage.setItem(CHAVE, habilitado ? 'true' : 'false');
-  } catch {
-    // Preferência é conveniência: falhar ao gravar não pode quebrar a tela.
-  }
+export function salvarPreferenciaDePush(habilitado: boolean): Promise<void> {
+  pendingWrite = pendingWrite
+    .then(() => AsyncStorage.setItem(CHAVE, habilitado ? 'true' : 'false'))
+    .catch(() => undefined);
+  return pendingWrite;
 }

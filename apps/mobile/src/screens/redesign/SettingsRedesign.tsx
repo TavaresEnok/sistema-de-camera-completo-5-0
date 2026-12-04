@@ -5,7 +5,7 @@
  */
 import Constants from 'expo-constants';
 import { useState } from 'react';
-import { ActivityIndicator, Modal, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Modal, Linking, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Icon, type IconName } from '../../components/Icon';
 import { AddCameraSheet } from '../../components/AddCameraSheet';
@@ -135,10 +135,16 @@ export function SettingsRedesign(props: Props) {
                 theme={theme}
                 s={s}
                 icon="bell"
-                label={pushSupported ? 'Alertas neste aparelho' : Platform.OS === 'ios' ? 'Alertas fora do app ainda indisponíveis no iPhone' : 'Alertas indisponíveis aqui'}
-                value={pushEnabled && pushSupported}
-                onChange={(v) => { if (pushSupported) onPushChange(v); }}
+                label={Platform.OS === 'ios' ? 'Alertas fora do app ainda indisponíveis no iPhone' : 'Alertas neste aparelho'}
+                value={Platform.OS === 'android' && pushEnabled}
+                disabled={Platform.OS !== 'android'}
+                onChange={onPushChange}
               />
+              {Platform.OS === 'android' && pushEnabled && !pushSupported && (
+                <Item theme={theme} s={s} icon="bell" label="Ver permissões do celular"
+                  subtitle="Registro pendente. Confira a conexão e as permissões."
+                  onPress={() => { void Linking.openSettings().catch(() => undefined); }} />
+              )}
             </>
           ) : null}
         </View>
@@ -193,7 +199,7 @@ function PasswordField({ s, label, value, onChange }: { s: any; label: string; v
   return <View style={{ gap: 6 }}><Text style={s.passwordLabel}>{label}</Text><TextInput value={value} onChangeText={onChange} secureTextEntry autoCapitalize="none" autoCorrect={false} style={s.passwordInput} /></View>;
 }
 
-function Prefs({ theme, s, icon, label, value, onChange }: { theme: any; s: any; icon: IconName; label: string; value: boolean; onChange: (v: boolean) => void }) {
+function Prefs({ theme, s, icon, label, value, onChange, disabled = false }: { theme: any; s: any; icon: IconName; label: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <View style={s.pref}>
       <View style={s.prefIcon}><Icon name={icon} size={17} color={theme.textSub} /></View>
@@ -201,7 +207,8 @@ function Prefs({ theme, s, icon, label, value, onChange }: { theme: any; s: any;
       <Switch
         accessibilityRole="switch"
         accessibilityLabel={label}
-        accessibilityState={{ checked: value }}
+        accessibilityState={{ checked: value, disabled }}
+        disabled={disabled}
         value={value}
         onValueChange={onChange}
         trackColor={{ true: theme.accent, false: theme.surfaceAlt }}

@@ -15,7 +15,14 @@ Notifications.setNotificationHandler({
   }),
 });
 
-let cachedDeviceToken: string | null = null;
+const cachedDeviceTokens = new Map<string, string>();
+let registrationQueue: Promise<unknown> = Promise.resolve();
+
+function serializeRegistration<T>(action: () => Promise<T>): Promise<T> {
+  const next = registrationQueue.catch(() => undefined).then(action);
+  registrationQueue = next;
+  return next;
+}
 
 async function ensureAndroidChannel() {
   if (Platform.OS !== 'android') return;
@@ -67,32 +74,20 @@ async function ensureAndroidChannel() {
  * Retorna o token nativo (para desregistrar no logout) ou null se indisponível.
  * NUNCA lança — falha de push jamais deve quebrar o login.
  */
-export async function registerForPush(apiUrl: string, authToken: string, signal?: AbortSignal): Promise<string | null> {
+export function registerForPush(apiUrl: string, authToken: string, signal?: AbortSignal): Promise<string | null> {
+  return serializeRegistration(() => registerDevice(apiUrl, authToken, signal));
+}
+
+async function registerDevice(apiUrl: string, authToken: string, signal?: AbortSignal): Promise<string | null> {
   try {
-    await flushPushRemovals();
-    if (signal?.aborted) return null;
+    if (signal?.aborted || Platform.OS !== 'android' || !Device.isDevice) return null;
+    void flushPushRemovals();
     await ensureAndroidChannel();
 
-    // Push real só funciona em aparelho físico (emulador não recebe).
-    if (!Device.isDevice) return null;
-
     const current = await Notifications.getPermissionsAsync();
-    let granted = current.granted || current.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL;
-    if (!granted && current.canAskAgain !== false) {
-      const asked = await Notifications.requestPermissionsAsync();
-      granted = asked.granted || asked.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL;
-    }
-    if (!granted) return null;
-
-    // O SDK Expo continua apenas como biblioteca nativa de notificações. Não
-    // pedimos ExponentPushToken nem usamos exp.host: no Android o valor abaixo
-    // é o registration token do FCM, enviado pela Central diretamente ao FCM.
-    if (Platform.OS !== 'android') {
-      // iOS exigirá credencial APNs própria antes da migração direta. Não
-      // registramos um token que a Central ainda não sabe entregar.
-      console.warn('[push] entrega direta está habilitada apenas para Android nesta versão.');
-      return null;
-    }
+    if (signal?.aborted) return null;
+    const granted = current.granted || (current.canAskAgain && (await Notifications.requestPermissionsAsync()).granted);
+    if (!granted || signal?.aborted) return null;
     const nativeToken = await Notifications.getDevicePushTokenAsync();
     const fcmToken = String(nativeToken.data || '').trim();
     if (!fcmToken) return null;
@@ -100,16 +95,16 @@ export async function registerForPush(apiUrl: string, authToken: string, signal?
     // banco: aparelhos antigos Expo continuam recebendo até serem atualizados.
     const token = `fcm:${fcmToken}`;
     if (signal?.aborted) return null;
-    cachedDeviceToken = token;
+    cachedDeviceTokens.set(apiUrl, token);
 
     const registration = await request<{ revocationReceipt?: string }>(apiUrl, '/notifications/devices', authToken, {
       method: 'POST',
       body: JSON.stringify({ token, platform: Platform.OS }),
-      signal,
+      // Let an already submitted registration return its revocation receipt.
+      // Opt-out and logout queue removal behind this operation.
     });
     if (registration.revocationReceipt) await rememberPushRegistration(apiUrl, token, registration.revocationReceipt);
-    if (signal?.aborted) { await unregisterFromPush(apiUrl, authToken, token); return null; }
-    return token;
+    return signal?.aborted ? null : token;
   } catch (error) {
     console.warn('[push] registro falhou:', error instanceof Error ? error.message : String(error));
     return null;
@@ -117,30 +112,32 @@ export async function registerForPush(apiUrl: string, authToken: string, signal?
 }
 
 /** Remove o token do backend (logout). Best-effort, nunca lança. */
-export async function unregisterFromPush(apiUrl: string, authToken: string, deviceToken?: string | null) {
-  const token = deviceToken ?? cachedDeviceToken;
-  await queuePushRemoval(apiUrl, token).catch(() => undefined);
-  void flushPushRemovals();
-  if (!token) return;
-  try {
-    await request(apiUrl, '/notifications/devices', authToken, {
-      method: 'DELETE',
-      body: JSON.stringify({ token }),
-    });
-  } catch {
-    /* ignore */
-  } finally {
-    cachedDeviceToken = null;
-  }
+export function unregisterFromPush(apiUrl: string, authToken: string) {
+  return serializeRegistration(async () => {
+    const token = cachedDeviceTokens.get(apiUrl);
+    await queuePushRemoval(apiUrl).catch(() => undefined);
+    void flushPushRemovals();
+    if (!token) return;
+    try {
+      await request(apiUrl, '/notifications/devices', authToken, {
+        method: 'DELETE',
+        body: JSON.stringify({ token }),
+      });
+    } catch {
+      // The receipt can retry when the connection returns.
+    } finally {
+      cachedDeviceTokens.delete(apiUrl);
+    }
+  });
 }
 
 /**
  * Assina o toque na notificação. `onOpenAlarm` recebe os dados do push
  * (alarmId/cameraId) para o app navegar até os alarmes. Retorna um unsubscribe.
  */
-export function subscribeToNotificationTaps(
-  onOpenAlarm: (data: { alarmId?: string; cameraId?: string; tipo?: string; groupId?: string }) => void,
-) {
+export type NotificationTap = { alarmId?: string; cameraId?: string; tipo?: string; groupId?: string };
+
+export function subscribeToNotificationTaps(onOpenAlarm: (data: NotificationTap) => void) {
   let active = true;
   const handled = new Set<string>();
   const handle = (response: Notifications.NotificationResponse | null) => {
@@ -148,12 +145,7 @@ export function subscribeToNotificationTaps(
     const notificationId = response.notification.request.identifier;
     if (handled.has(notificationId)) return;
     handled.add(notificationId);
-    const data = (response.notification.request.content.data ?? {}) as {
-      alarmId?: string;
-      cameraId?: string;
-      tipo?: string;
-      groupId?: string;
-    };
+    const data = (response.notification.request.content.data ?? {}) as NotificationTap;
     onOpenAlarm(data);
     void Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
   };

@@ -27,7 +27,7 @@ export function setTokenRefreshHandler(handler: ((expiredToken: string, apiUrl: 
 export type ApiRequestInit = RequestInit & { timeoutMs?: number };
 
 export async function request<T>(apiUrl: string, path: string, token?: string, init?: ApiRequestInit): Promise<T> {
-  return requestInternal<T>(apiUrl, path, token, init, true);
+  return requestInternal<T>(apiUrl, path, token, init);
 }
 
 async function refreshOnce(generation: number, apiUrl: string, token: string, handler: NonNullable<typeof tokenRefreshHandler>) {
@@ -47,6 +47,15 @@ async function refreshOnce(generation: number, apiUrl: string, token: string, ha
   return pending;
 }
 
+function waitForRefresh(pending: Promise<string | null>, signal: AbortSignal): Promise<string | null> {
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(Object.assign(new Error('Operação cancelada.'), { name: 'AbortError' }));
+    signal.addEventListener('abort', abort, { once: true });
+    if (signal.aborted) abort();
+    void pending.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+  });
+}
+
 /** Transferências nativas compartilham renovação e invalidação da sessão HTTP. */
 export async function authenticatedTransfer<T extends { status: number }>(
   apiUrl: string, token: string, transfer: (token: string, signal: AbortSignal) => Promise<T>,
@@ -61,7 +70,7 @@ export async function authenticatedTransfer<T extends { status: number }>(
     let result = await transfer(token, controller.signal);
     check();
     if (result.status === 401 && handler) {
-      const renewed = await refreshOnce(generation, apiUrl, token, handler);
+      const renewed = await waitForRefresh(refreshOnce(generation, apiUrl, token, handler), controller.signal);
       check();
       if (renewed) result = await transfer(renewed, controller.signal);
       else unauthorizedHandler?.(token);
@@ -71,10 +80,13 @@ export async function authenticatedTransfer<T extends { status: number }>(
       throw Object.assign(new Error('Não foi possível baixar o arquivo.'), { status: result.status });
     }
     return result;
+  } catch (error) {
+    check();
+    throw error;
   } finally { clearTimeout(timeout); activeRequests.delete(controller); }
 }
 
-async function requestInternal<T>(apiUrl: string, path: string, token: string | undefined, init: ApiRequestInit | undefined, allowRefresh: boolean): Promise<T> {
+async function requestInternal<T>(apiUrl: string, path: string, token: string | undefined, init: ApiRequestInit | undefined): Promise<T> {
   const controller = new AbortController();
   const generation = sessionGeneration;
   const refreshHandler = tokenRefreshHandler;
@@ -87,45 +99,45 @@ async function requestInternal<T>(apiUrl: string, path: string, token: string | 
   const timeout = setTimeout(() => controller.abort(), Math.max(1, Math.min(timeoutMs, 120_000)));
 
   try {
-    const response = await fetch(`${apiUrl}${path}`, {
-      ...fetchInit,
-      signal: controller.signal,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(init?.headers ?? {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-    });
-    const text = await response.text();
-    let data: any = null;
-    if (text) {
-      try { data = JSON.parse(text); }
-      catch { data = { message: text.slice(0, 300) }; }
-    }
-    if (!response.ok) {
-      if (generation !== sessionGeneration || controller.signal.aborted) throw new Error('Operação cancelada.');
-      if (response.status === 401 && token && allowRefresh && refreshHandler) {
-        const refreshedToken = await refreshOnce(generation, apiUrl, token, refreshHandler);
-        if (generation !== sessionGeneration || externalSignal?.aborted) throw new Error('Operação cancelada.');
-        if (refreshedToken) {
-          return requestInternal<T>(apiUrl, path, refreshedToken, init, false);
+    let credential = token;
+    let refresh = refreshHandler;
+    while (!controller.signal.aborted && generation === sessionGeneration) {
+      const response = await fetch(`${apiUrl}${path}`, {
+        ...fetchInit,
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(init?.headers ?? {}),
+          ...(credential ? { Authorization: `Bearer ${credential}` } : {}),
+        },
+      });
+      const text = await response.text();
+      if (generation !== sessionGeneration || controller.signal.aborted) break;
+
+      let data: any = null;
+      if (text) {
+        try { data = JSON.parse(text); }
+        catch { data = { message: text.slice(0, 300) }; }
+      }
+      if (response.ok) return data as T;
+      if (response.status === 401 && credential) {
+        if (refresh) {
+          const refreshed = await waitForRefresh(refreshOnce(generation, apiUrl, credential, refresh), controller.signal);
+          if (generation !== sessionGeneration || controller.signal.aborted) break;
+          refresh = null;
+          if (refreshed) {
+            credential = refreshed;
+            continue;
+          }
         }
+        unauthorizedHandler?.(credential);
       }
-      // Só desconecta depois que a renovação automática falhou. Login sem token
-      // continua sem disparar o handler.
-      if (response.status === 401 && token) {
-        unauthorizedHandler?.(token);
-      }
-      // Anexa o status HTTP ao erro para que quem chama possa tratar 401 (sessão
-      // expirada) de forma robusta, sem depender do texto da mensagem.
-      const error = new Error(data?.message ?? `HTTP ${response.status}`) as Error & { status?: number };
-      error.status = response.status;
-      throw error;
+      throw Object.assign(new Error(data?.message ?? `HTTP ${response.status}`), { status: response.status });
     }
-    if (generation !== sessionGeneration || controller.signal.aborted) throw new Error('Operação cancelada.');
-    return data as T;
+    throw Object.assign(new Error('Operação cancelada.'), { name: 'AbortError' });
   } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') {
+    if (generation !== sessionGeneration || externalSignal?.aborted) throw new Error('Operação cancelada.');
+    if (controller.signal.aborted || (error instanceof Error && error.name === 'AbortError')) {
       throw new Error('Tempo esgotado. Verifique a conexão.');
     }
     throw error;
