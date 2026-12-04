@@ -67,24 +67,28 @@ export function EventsRedesign({ alarms, cameras, refreshing, onRefresh, onOpenC
   const [filter, setFilter] = useState<'all' | 'motion'>('all');
   const s = makeStyles(theme);
 
-  const groups = useMemo(() => {
+  const { groups, openedAlarmId } = useMemo(() => {
     // O aplicativo do cliente mostra ocorrências das câmeras. Alertas internos
     // de disco, storage, servidor e conexão pertencem somente à operação web.
     const clientEvents = alarms.filter((a) => !isSystemEvent(a.type) && Boolean(a.cameraId));
-    const list = clientEvents.filter((a) => filter === 'all'
-      || /motion|movimento/i.test(String(a.type ?? '')));
+    const openedAlarm = clientEvents.find((alarm) => alarm.id === highlightedAlarmId);
+    const list = clientEvents.filter((alarm) => alarm.id !== openedAlarm?.id
+      && (filter === 'all' || /motion|movimento/i.test(String(alarm.type ?? ''))));
     const byDay = new Map<string, Alarm[]>();
     for (const a of list) {
       const key = dayLabel(a.occurredAt);
       if (!byDay.has(key)) byDay.set(key, []);
       byDay.get(key)!.push(a);
     }
-    return Array.from(byDay.entries()).map(([title, data]) => ({ title, data }));
-  }, [alarms, filter]);
+    const sections = Array.from(byDay, ([title, data]) => ({ title, data }));
+    if (openedAlarm) sections.unshift({ title: 'Aberto pela notificação', data: [openedAlarm] });
+    return { groups: sections, openedAlarmId: openedAlarm?.id };
+  }, [alarms, filter, highlightedAlarmId]);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SectionList
+        key={openedAlarmId ?? 'events'}
         sections={groups}
         keyExtractor={item => item.id}
         initialNumToRender={12}
@@ -95,7 +99,7 @@ export function EventsRedesign({ alarms, cameras, refreshing, onRefresh, onOpenC
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accent} />}
         ListHeaderComponent={<>
         <Text style={s.title}>Eventos</Text>
-        <Text style={s.rowSub}>As miniaturas são prévias da câmera, não imagens do evento. Toque para abrir o vídeo ao vivo.</Text>
+        {onOpenOccurrence && <Text style={s.rowSub}>Toque em Ver ocorrência para abrir a gravação do evento.</Text>}
 
         <View style={s.chips}>
           {FILTERS.map((f) => {

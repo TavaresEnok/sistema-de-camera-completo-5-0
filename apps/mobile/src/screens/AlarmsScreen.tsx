@@ -46,12 +46,10 @@ export function AlarmsScreen({ alarms, highlightedAlarmId, canManage, refreshing
   const criticalCount = useMemo(() => alarms.filter((a) => a.status === 'OPEN' && ['P1', 'P2'].includes(a.priority)).length, [alarms]);
   const motionCount = useMemo(() => alarms.filter((a) => a.status === 'OPEN' && a.type.includes('MOTION')).length, [alarms]);
   const filtered = useMemo(() => {
-    const items = segment === 'Abertos'
-      ? alarms.filter((a) => a.status === 'OPEN')
-      : segment === 'Reconhecidos'
-        ? alarms.filter((a) => a.status === 'ACKED')
-        : alarms;
-    return [...items].sort((a, b) => {
+    const items = alarms.filter((alarm) => alarm.id === highlightedAlarmId || segment === 'Todos'
+      || (segment === 'Abertos' && alarm.status === 'OPEN')
+      || (segment === 'Reconhecidos' && alarm.status === 'ACKED'));
+    return items.sort((a, b) => {
       const highlight = Number(b.id === highlightedAlarmId) - Number(a.id === highlightedAlarmId);
       if (highlight) return highlight;
       const priority = (PRIORITY_RANK[a.priority] ?? 9) - (PRIORITY_RANK[b.priority] ?? 9);
@@ -59,8 +57,10 @@ export function AlarmsScreen({ alarms, highlightedAlarmId, canManage, refreshing
     });
   }, [alarms, segment, highlightedAlarmId]);
 
+  const openedAlarmId = filtered[0]?.id === highlightedAlarmId ? highlightedAlarmId : undefined;
   return (
     <FlatList
+      key={openedAlarmId ?? 'alarms'}
       data={filtered}
       keyExtractor={alarm => alarm.id}
       initialNumToRender={12}
