@@ -202,7 +202,7 @@ function MosaicLiveTile({ camera, hlsUrl, whepUrl, posterUrl, audio, onPress, on
         emptyTextStyle={styles.liveEmptyText}
         onNeedRefresh={onRefresh}
       />
-      <GridAudioButton name={camera.name} selected={chosen} loading={chosen && audio.selection!.loading} onPress={() => audio.toggle(camera.id)} />
+      {camera.audioEnabled !== false && <GridAudioButton name={camera.name} selected={chosen} loading={chosen && audio.selection!.loading} onPress={() => audio.toggle(camera.id)} />}
       <View style={styles.liveBadge}><View style={styles.liveBadgeDot} /><Text style={styles.liveBadgeText}>AO VIVO</Text></View>
       <Text style={styles.liveName} numberOfLines={1}>{camera.name}</Text>
     </Pressable>

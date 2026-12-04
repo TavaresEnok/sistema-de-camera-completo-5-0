@@ -23,10 +23,22 @@ test('recibo de saída só remove cadastro original e nunca uma renovação', as
   await service.revokeReceipt(fresh); // repetição idempotente
 });
 
-test('cadastros push inativos têm validade limitada', async () => {
+test('cadastros push acompanham a validade da sessão e excluem usuários inativos', async (t) => {
+  const previous = process.env.AUTH_REFRESH_INACTIVITY_DAYS;
+  t.after(() => {
+    if (previous === undefined) delete process.env.AUTH_REFRESH_INACTIVITY_DAYS;
+    else process.env.AUTH_REFRESH_INACTIVITY_DAYS = previous;
+  });
   let where: any;
   const service = new PushDevicesService({ pushDevice: { findMany: async (query: any) => { where = query.where; return []; } } } as any, {} as any);
-  await service.tokensDeUsuarios(['owner']);
-  assert.ok(where.lastSeenAt.gte instanceof Date);
-  assert.ok(Date.now() - where.lastSeenAt.gte.getTime() <= 7 * 86400000 + 1000);
+  for (const configured of [undefined, '12']) {
+    if (configured === undefined) delete process.env.AUTH_REFRESH_INACTIVITY_DAYS;
+    else process.env.AUTH_REFRESH_INACTIVITY_DAYS = configured;
+    for (const lookup of [service.tokensDeUsuarios.bind(service), service.aparelhosDeUsuarios.bind(service)]) {
+      await lookup(['owner']);
+      assert.equal(where.user.isActive, true);
+      const expected = Number(configured ?? 30) * 86400000;
+      assert.ok(Math.abs(Date.now() - where.lastSeenAt.gte.getTime() - expected) < 1000);
+    }
+  }
 });

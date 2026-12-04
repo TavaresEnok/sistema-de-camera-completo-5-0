@@ -552,7 +552,7 @@ export class CamerasService implements OnApplicationBootstrap {
       this.prisma.camera.findMany({
         where, orderBy: { id: 'asc' }, skip: offset, take: limit,
         select: {
-          id: true, name: true, ip: true, status: true, enabled: true,
+          id: true, name: true, ip: true, status: true, enabled: true, audioEnabled: true,
           group: { select: { id: true, name: true } }, ownerUserId: true, isPrivate: true,
           sourceMode: true, rtspPort: true, httpPort: true, onvifPort: true,
           onvifPath: true, onvifProfileToken: true, username: true, rtspPath: true,

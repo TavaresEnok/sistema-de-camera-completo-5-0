@@ -52,6 +52,7 @@ export type Camera = {
   status: string;
   /** false = câmera desativada no sistema (não mostrar nem transmitir). */
   enabled?: boolean;
+  audioEnabled?: boolean;
   group?: { id: string; name: string } | null;
   canView?: boolean;
   canControl?: boolean;
@@ -113,6 +114,7 @@ export type MobileCapabilities = {
 export type StreamUrls = {
   streamToken?: string;
   streamTokenExpiresAt?: string | null;
+  liveDiagnostics?: { audioAvailable?: boolean | null; compatibility?: { message?: string | null } | null };
   protocols?: {
     hlsUrl?: string | null;
     webrtcUrl?: string | null;

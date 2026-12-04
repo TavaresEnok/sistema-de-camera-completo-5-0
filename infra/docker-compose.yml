@@ -459,7 +459,7 @@ services:
       - COOKIE_SECURE=${COOKIE_SECURE:-}
       - TRUST_PROXY_HOPS=${TRUST_PROXY_HOPS:-0}
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
-      - AUTH_REFRESH_INACTIVITY_DAYS=${AUTH_REFRESH_INACTIVITY_DAYS:-7}
+      - AUTH_REFRESH_INACTIVITY_DAYS=${AUTH_REFRESH_INACTIVITY_DAYS:-30}
       - CAMERA_SECRET_KEY=${CAMERA_SECRET_KEY:?CAMERA_SECRET_KEY is required}
       # ENVIO PARA A NUVEM. O padrão do código (25 por rodada) não sustentava
       # nem o regime permanente desta frota: MEDIDO, 26 câmeras em movimento

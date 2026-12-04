@@ -396,7 +396,7 @@ export function LiveScreen({
               <View style={styles.ctrlRow}>
                 <RecordButton recording={recordingActive} busy={recordingBusy} disabled={playing && !recordingActive} c={c} onPress={() => onToggleRecording(camera)} />
                 <ControlButton label={snapshotBusy ? 'Capturando' : 'Foto'} icon="camera" c={c} disabled={snapshotBusy} onPress={() => onSnapshot(camera)} />
-                <ControlButton label={muted ? 'Ouvir' : 'Som ligado'} icon="volume" c={c} active={!muted && audioAvailable !== false} disabled={playing} onPress={toggleAudio} />
+                <ControlButton label={muted ? 'Ouvir' : 'Som ligado'} icon="volume" c={c} active={!muted && audioAvailable !== false} disabled={playing || camera.audioEnabled === false} onPress={toggleAudio} />
                 <ControlButton label="Alertas" icon="bell" c={c} active={!notificationsMuted} onPress={() => onToggleNotifications(camera)} />
                 {onToggleGravacaoSistema ? (
                   <ControlButton
@@ -450,7 +450,7 @@ export function LiveScreen({
       <View style={styles.actionRow}>
         <RecordButton recording={recordingActive} busy={recordingBusy} disabled={playing && !recordingActive} c={c} onPress={() => onToggleRecording(camera)} />
         <ControlButton label={snapshotBusy ? 'Capturando' : 'Foto'} icon="camera" c={c} disabled={snapshotBusy} onPress={() => onSnapshot(camera)} />
-        <ControlButton label={muted ? 'Ouvir' : 'Som ligado'} icon="volume" c={c} active={!muted && audioAvailable !== false} disabled={playing} onPress={toggleAudio} />
+        <ControlButton label={muted ? 'Ouvir' : 'Som ligado'} icon="volume" c={c} active={!muted && audioAvailable !== false} disabled={playing || camera.audioEnabled === false} onPress={toggleAudio} />
         <ControlButton label="Alertas" icon="bell" c={c} active={!notificationsMuted} onPress={() => onToggleNotifications(camera)} />
                 {onToggleGravacaoSistema ? (
                   <ControlButton

@@ -217,6 +217,11 @@ export function CentralScreen({
 
       {refreshing && cameras.length === 0 ? (
         <CameraGridSkeleton />
+      ) : cameras.length === 0 ? (
+        <View style={styles.empty}>
+          <Text style={[styles.emptyTitle, { color: theme.text }]}>Nenhuma câmera disponível</Text>
+          <Text style={[styles.emptyText, { color: theme.textSub }]}>Consulte o administrador para obter acesso às câmeras.</Text>
+        </View>
       ) : featured ? (
         <>
           <CameraTile

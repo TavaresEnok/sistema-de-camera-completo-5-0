@@ -529,7 +529,10 @@ export class CameraStreamController {
       throw new BadRequestException('Câmera desativada. Reative-a nas configurações para ver ao vivo.');
     }
     const token = await this.authService.createStreamToken(user.id, cameraId);
-    const viewMode = normalizeLiveViewMode(rawViewMode);
+    const requestedMode = normalizeLiveViewMode(rawViewMode);
+    const audioDisabled = camera.audioEnabled === false;
+    const viewMode = audioDisabled && requestedMode === 'grid-audio' ? 'grid'
+      : audioDisabled && requestedMode === 'original-audio' ? 'original' : requestedMode;
 
     // Atualiza metadados em segundo plano. Abrir uma live nunca deve esperar
     // uma sonda RTSP/ffprobe, que pode levar vários segundos em câmera instável.
@@ -576,7 +579,12 @@ export class CameraStreamController {
         liveTranscodedForBrowser = ensured.videoEncoded
           ?? (ensured.transcodedForLive && isHevcCodec(ensured.sourceVideoCodec));
         audioEncoded = ensured.audioEncoded === true;
-        audioAvailable = ensured.audioAvailable ?? null;
+        audioAvailable = audioDisabled ? false : ensured.audioAvailable ?? null;
+        if (audioDisabled) compatibility = {
+          adaptedVideo: compatibility?.adaptedVideo ?? false,
+          audioUnavailable: true,
+          message: 'O áudio está desativado no cadastro desta câmera.',
+        };
         effectiveDeliveryProfile = ensured.liveProfile ?? effectiveDeliveryProfile;
       } catch (error) {
         // Preserve the explicit capacity response for both pull and push.

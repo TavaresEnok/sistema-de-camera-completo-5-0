@@ -36,6 +36,7 @@ interface Props {
   streamUrls: Record<string, string | null>;
   streamWhep: Record<string, string | null>;
   refreshing: boolean;
+  canLiveView: boolean;
   onRefresh: () => void;
   onOpenCamera: (camera: Camera) => void;
   /** Pede as URLs de stream (modo grade) das câmeras que vão tocar ao vivo. */
@@ -46,7 +47,7 @@ interface Props {
   onCamerasChanged: () => void;
 }
 
-export function CamerasRedesign({ cameras, streamPosters, streamUrls, streamWhep, refreshing, onRefresh, onOpenCamera, onRequestStreams, onRefreshStream, apiUrl, token, onCamerasChanged }: Props) {
+export function CamerasRedesign({ cameras, streamPosters, streamUrls, streamWhep, refreshing, canLiveView, onRefresh, onOpenCamera, onRequestStreams, onRefreshStream, apiUrl, token, onCamerasChanged }: Props) {
   const { theme } = useTheme();
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState('Todas');
@@ -91,8 +92,8 @@ export function CamerasRedesign({ cameras, streamPosters, streamUrls, streamWhep
   // tocam vídeo de verdade (paths de grade, 720p); as demais ficam com poster —
   // mesmo limite do mosaico antigo, para não saturar rede/decoder do aparelho.
   const liveIds = useMemo(
-    () => (view === 'mosaic' ? filtered.filter((c) => isOnlineStatus(c.status)).slice(0, 4).map((c) => c.id) : []),
-    [view, filtered],
+    () => (canLiveView && view === 'mosaic' ? filtered.filter((c) => c.enabled !== false && c.canView !== false && isOnlineStatus(c.status)).slice(0, 4).map((c) => c.id) : []),
+    [canLiveView, view, filtered],
   );
   const audio = useGridAudio(apiUrl, token, managedCamera ? [] : liveIds);
   useEffect(() => {
@@ -292,7 +293,7 @@ function MosaicTile({ cam, poster, live, hlsUrl, whepUrl, audio, onRefreshStream
         <View style={[StyleSheet.absoluteFill, s.thumbEmpty]}><Icon name="camera" size={18} color={theme.textMuted} /></View>
       )}
       <View style={s.tileShade} />
-      {live ? <GridAudioButton name={cam.name} selected={chosen} loading={chosen && audio.selection.loading} onPress={() => audio.toggle(cam.id)} /> : null}
+      {live && cam.audioEnabled !== false ? <GridAudioButton name={cam.name} selected={chosen} loading={chosen && audio.selection.loading} onPress={() => audio.toggle(cam.id)} /> : null}
       {isOn ? <View style={[s.liveBadgeSm, { top: 8, left: 8 }]}><View style={s.liveDotSm} /><Text style={s.liveTextSm}>AO VIVO</Text></View> : null}
       <TouchableOpacity accessibilityRole="button" accessibilityLabel={fav ? `Remover ${cam.name} dos favoritos` : `Favoritar ${cam.name}`} accessibilityState={{ selected: fav }} style={s.tileStar} onPress={(event) => { event.stopPropagation(); onToggleFav(); }} hitSlop={8}>
         <Icon name="star" size={16} color={fav ? theme.warning : '#fff'} />

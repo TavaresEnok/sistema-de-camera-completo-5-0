@@ -4,7 +4,7 @@
  * tipo + título + câmera·hora + hora mono. Ligada aos alarmes reais.
  */
 import { useMemo, useState } from 'react';
-import { Image, RefreshControl, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { RefreshControl, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Icon } from '../../components/Icon';
 import type { Alarm, Camera } from '../../types';
@@ -16,7 +16,6 @@ const MONO = 'JetBrainsMono';
 interface Props {
   alarms: Alarm[];
   cameras: Camera[];
-  streamPosters: Record<string, string | null>;
   refreshing: boolean;
   onRefresh: () => void;
   onOpenCamera: (cameraId: string) => void;
@@ -63,7 +62,7 @@ function dayLabel(iso: string): string {
   return d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long' }).toUpperCase();
 }
 
-export function EventsRedesign({ alarms, cameras, streamPosters, refreshing, onRefresh, onOpenCamera, highlightedAlarmId, canManage, onAck, onResolve, onOpenOccurrence, erro }: Props) {
+export function EventsRedesign({ alarms, cameras, refreshing, onRefresh, onOpenCamera, highlightedAlarmId, canManage, onAck, onResolve, onOpenOccurrence, erro }: Props) {
   const { theme } = useTheme();
   const [filter, setFilter] = useState<'all' | 'motion'>('all');
   const s = makeStyles(theme);
@@ -114,7 +113,6 @@ export function EventsRedesign({ alarms, cameras, streamPosters, refreshing, onR
         ItemSeparatorComponent={() => <View style={{ height: 9 }} />}
         renderItem={({ item: a }) => {
                 const cam = a.cameraId ? cameras.find((c) => c.id === a.cameraId) : undefined;
-                const poster = cam ? streamPosters[cam.id] : null;
                 return (
                   <TouchableOpacity
                     accessibilityRole="button"
@@ -126,13 +124,9 @@ export function EventsRedesign({ alarms, cameras, streamPosters, refreshing, onR
                     onPress={() => a.cameraId && onOpenCamera(a.cameraId)}
                   >
                     <View style={s.thumb}>
-                      {poster ? (
-                        <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-                      ) : (
-                        <View style={[StyleSheet.absoluteFill, s.thumbEmpty]}>
-                          <Icon name="aperture" size={15} color={theme.textMuted} />
-                        </View>
-                      )}
+                      <View style={[StyleSheet.absoluteFill, s.thumbEmpty]}>
+                        <Icon name="aperture" size={15} color={theme.textMuted} />
+                      </View>
                       <View style={[s.typeDot, { backgroundColor: theme.accent }]} />
                     </View>
                     <View style={{ flex: 1 }}>

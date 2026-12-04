@@ -6,6 +6,7 @@ import { userFacingError } from '../services/user-facing-error';
 import type { Alarm, Session } from '../types';
 
 const POLL_INTERVAL_MS = 30_000;
+const PAGE_SIZE = 100;
 
 function isCustomerCameraEvent(alarm: Alarm): boolean {
   if (!alarm.cameraId) return false;
@@ -71,7 +72,7 @@ export function useAlarms(session: Session | null): UseAlarms {
     setCarregando(true);
     try {
       const pageOffset = append ? offset.current : 0;
-      const data = await request<{ items: Alarm[]; total?: number; openTotal?: number }>(session.apiUrl, `/cameras/alarms?limit=100&customerEvents=true&offset=${pageOffset}`, session.token, { signal: controller.signal });
+      const data = await request<{ items: Alarm[]; total?: number; openTotal?: number }>(session.apiUrl, `/cameras/alarms?limit=${PAGE_SIZE}&customerEvents=true&offset=${pageOffset}`, session.token, { signal: controller.signal });
       if (!valid()) return;
       // O aplicativo é do cliente final. Diagnósticos de servidor, disco,
       // gravação e conectividade continuam na operação web, não no celular.
@@ -107,10 +108,10 @@ export function useAlarms(session: Session | null): UseAlarms {
         });
         if (identityRef.current !== identity) return;
         setAlarms((current) => current.map((item) => (item.id === alarm.id ? { ...item, status: optimisticStatus } : item)));
-        void reload();
+        if (offset.current <= PAGE_SIZE) void reload();
       } catch (error) {
         if (identityRef.current !== identity) return;
-        void reload();
+        if (offset.current <= PAGE_SIZE) void reload();
         showAppNotice('Não foi possível atualizar o aviso', userFacingError(error, failMessage), 'error');
       } finally {
         if (identityRef.current === identity) transitions.current.delete(alarm.id);
@@ -134,7 +135,10 @@ export function useAlarms(session: Session | null): UseAlarms {
       return;
     }
     if (!foreground) return;
-    const interval = setInterval(() => { void reload(); }, POLL_INTERVAL_MS);
+    const interval = setInterval(() => {
+      // Preserve the operator’s place and offset while browsing older events.
+      if (!pending.current && offset.current <= PAGE_SIZE) void reload();
+    }, POLL_INTERVAL_MS);
     return () => clearInterval(interval);
   }, [session?.token, reload, foreground]);
 

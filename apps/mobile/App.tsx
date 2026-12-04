@@ -1921,6 +1921,7 @@ function AppInner() {
         {tab === 'mosaico' && (
           isRedesign ? (
             <CamerasRedesign
+              canLiveView={capabilities.liveView}
               cameras={cameras}
               streamPosters={streamPosters}
               streamUrls={streamUrls}
@@ -1988,7 +1989,6 @@ function AppInner() {
             <EventsRedesign
               alarms={alarms}
               cameras={cameras}
-              streamPosters={streamPosters}
               highlightedAlarmId={highlightedAlarmId}
               refreshing={refreshing}
               onRefresh={() => { void reloadAlarms(); }}

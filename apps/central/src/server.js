@@ -152,6 +152,10 @@ const SCHEDULER = scheduler.schedulerConfigFromEnv(process.env);
 
 // Build-agent (gera os APKs white-label). Roda no HOST; a Central fala com ele
 // pela gateway da bridge Docker. Token compartilhado (nunca exposto ao browser).
+const MOBILE_BUILD_SOURCE_COMMIT = String(process.env.MOBILE_BUILD_SOURCE_COMMIT || '').trim().toLowerCase();
+if (MOBILE_BUILD_SOURCE_COMMIT && !/^[0-9a-f]{40}$/.test(MOBILE_BUILD_SOURCE_COMMIT)) {
+  throw new Error('MOBILE_BUILD_SOURCE_COMMIT precisa indicar um commit completo.');
+}
 const APP_BUILDER_AGENT_URL = String(process.env.APP_BUILDER_AGENT_URL || '').replace(/\/+$/, '');
 const APP_BUILDER_AGENT_TOKEN = String(process.env.APP_BUILDER_AGENT_TOKEN || '');
 const APP_BUILDER_AGENT_TIMEOUT_MS = Math.min(
@@ -2616,8 +2620,8 @@ async function fetchClientBranding(apiUrl, timeoutMs = 8000) {
 // Usada somente pela ação explícita Gerar novo APK. Editar ou salvar não
 // consulta o agente e não inicia compilação.
 async function pushAppToBuildAgent(item, actor, req, db, installationId) {
-  const approvedRelease = releaseAtual(db);
-  if (!approvedRelease?.commit) {
+  const sourceCommit = MOBILE_BUILD_SOURCE_COMMIT || releaseAtual(db)?.commit;
+  if (!sourceCommit) {
     return {
       status: 409,
       data: { error: 'no_approved_release', message: 'Promova uma release testada antes de gerar o aplicativo.' },
@@ -2674,7 +2678,7 @@ async function pushAppToBuildAgent(item, actor, req, db, installationId) {
   payload.resetAppIcon = !appIcon;
   const created = await agentFetch('/clients', { method: 'POST', body: JSON.stringify(payload) });
   if (created.status >= 400) return { status: created.status, data: created.data };
-  const build = await agentFetch('/builds', { method: 'POST', body: JSON.stringify({ slug, sourceCommit: approvedRelease.commit }) });
+  const build = await agentFetch('/builds', { method: 'POST', body: JSON.stringify({ slug, sourceCommit }) });
   addAuditEvent(db, req, { type: 'apk.build_started', actor: actor.email, result: build.status < 400 ? 'accepted' : 'denied', installationId });
   item.app = { ...(item.app || {}), slug, apiUrl, appName, packageId, apkBaseUrl: PUBLIC_APK_BASE, pushEnabled: payload.pushEnabled, firebaseAppId: firebase?.firebaseAppId || item.app?.firebaseAppId || null, brandingApplied: !!branding, lastBuildJobId: build.data?.jobId || null, lastBuildAt: new Date().toISOString() };
   return { status: build.status, data: { slug, apiUrl, packageId, firebaseProvisioned: Boolean(firebase), firebaseAppCreated: Boolean(firebase?.created), brandingApplied: !!branding, ...build.data } };
@@ -4215,8 +4219,8 @@ async function route(req, res) {
       const apkBuildMatch = url.pathname.match(/^\/api\/admin\/apk\/clients\/([^/]+)\/build$/);
       if (req.method === 'POST' && apkBuildMatch) {
         const slug = decodeURIComponent(apkBuildMatch[1]);
-        const approvedRelease = releaseAtual(db);
-        if (!approvedRelease?.commit) {
+        const sourceCommit = MOBILE_BUILD_SOURCE_COMMIT || releaseAtual(db)?.commit;
+        if (!sourceCommit) {
           return json(req, res, 409, {
             error: 'release_not_approved',
             message: 'Promova uma release testada antes de gerar o aplicativo.',
@@ -4226,7 +4230,7 @@ async function route(req, res) {
         // aceita um commit imutável que já foi aprovado pela Central.
         const r = await agentFetch('/builds', {
           method: 'POST',
-          body: JSON.stringify({ slug, sourceCommit: approvedRelease.commit }),
+          body: JSON.stringify({ slug, sourceCommit }),
         });
         addAuditEvent(db, req, { type: 'apk.build_started', actor: actor.email, result: r.status < 400 ? 'accepted' : 'denied', installationId: slug });
         await saveDb(db);

@@ -258,7 +258,7 @@ export function LiveScreenRedesign(props: Props) {
         ) : null}
         {!isPlaying ? (
           <View style={[s.fsBottom, { bottom: 40 + insets.bottom, left: insets.left, right: insets.right }]}>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel={muted ? 'Ouvir áudio da câmera' : 'Desligar áudio da câmera'} style={[s.fsBtn, !muted && audioAvailable !== false && s.fsBtnOn]} disabled={audioAvailable === false} onPress={() => { const querSom = muted; setMuted(!querSom); onAudioLigadoChange?.(querSom); }} activeOpacity={0.8}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={muted ? 'Ouvir áudio da câmera' : 'Desligar áudio da câmera'} style={[s.fsBtn, !muted && audioAvailable !== false && s.fsBtnOn]} disabled={camera.audioEnabled === false || audioAvailable === false} onPress={() => { const querSom = muted; setMuted(!querSom); onAudioLigadoChange?.(querSom); }} activeOpacity={0.8}>
               <Icon name="volume" size={20} color={audioAvailable === false ? 'rgba(255,255,255,0.4)' : '#fff'} />
             </TouchableOpacity>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={props.snapshotBusy ? 'Capturando foto' : 'Tirar foto'} style={[s.fsBtn, props.snapshotBusy && { opacity: 0.55 }]} disabled={props.snapshotBusy} onPress={() => onSnapshot(camera)} activeOpacity={0.8}>
@@ -335,7 +335,7 @@ export function LiveScreenRedesign(props: Props) {
         <View style={{ flex: 1, paddingBottom: 10 + insets.bottom }}>
           {/* Barra de ações */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.actionsRow} contentContainerStyle={s.actions}>
-            <ActionBtn s={s} theme={theme} icon="volume" label={audioAvailable === false ? 'Sem áudio' : muted ? 'Ouvir' : 'Som ligado'} active={!muted && audioAvailable !== false} disabled={audioAvailable === false} onPress={() => { const querSom = muted; setMuted(!querSom); onAudioLigadoChange?.(querSom); }} />
+            <ActionBtn s={s} theme={theme} icon="volume" label={audioAvailable === false ? 'Sem áudio' : muted ? 'Ouvir' : 'Som ligado'} active={!muted && audioAvailable !== false} disabled={camera.audioEnabled === false || audioAvailable === false} onPress={() => { const querSom = muted; setMuted(!querSom); onAudioLigadoChange?.(querSom); }} />
             <ActionBtn s={s} theme={theme} icon="camera" label={props.snapshotBusy ? 'Capturando…' : 'Capturar'} disabled={props.snapshotBusy} onPress={() => onSnapshot(camera)} />
             <ActionBtn s={s} theme={theme} icon={recordingActive ? 'pause' : 'aperture'} label={props.recordingBusy ? (recordingActive ? 'Salvando…' : 'Preparando…') : recordingActive ? 'Parar clipe' : 'Clipe no celular'} active={recordingActive} danger={recordingActive} disabled={props.recordingBusy} onPress={() => onToggleRecording(camera)} />
             {props.onToggleSystemRecording && <ActionBtn s={s} theme={theme} icon="server" label={props.systemRecordingActive ? 'Parar manual' : 'Sistema: até 10 min'} active={props.systemRecordingActive} disabled={props.systemRecordingBusy} onPress={() => props.onToggleSystemRecording?.(camera)} />}

@@ -192,8 +192,8 @@ export function HomeRedesign(props: Props) {
       ) : (
         <View style={styles.noCameras}>
           <View style={styles.noCamerasIcon}><Icon name="camera" size={24} color={theme.accent} /></View>
-          <Text style={styles.noCamerasTitle}>Adicione sua primeira câmera</Text>
-          <Text style={styles.noCamerasText}>O app procura dispositivos na rede e orienta cada etapa da instalação.</Text>
+          <Text style={styles.noCamerasTitle}>Nenhuma câmera disponível</Text>
+          <Text style={styles.noCamerasText}>Adicione uma câmera própria ou consulte o administrador para obter acesso.</Text>
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel="Adicionar primeira câmera"

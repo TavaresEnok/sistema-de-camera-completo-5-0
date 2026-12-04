@@ -5,12 +5,12 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { createHash, randomBytes } from 'node:crypto';
 import nodemailer from 'nodemailer';
+import { sessionInactivityMs } from './session-inactivity';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { AuthUser, DownloadZipTokenPayload, JwtAuthPayload, PlayTokenPayload, StreamTokenPayload } from '../common/types/auth-user.type';
 
 const RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
-const DEFAULT_REFRESH_INACTIVITY_DAYS = 7;
 
 type LoginAttempt = { count: number; lockedUntil: number };
 
@@ -51,12 +51,6 @@ export class AuthService {
     };
   }
 
-  private refreshInactivityMs() {
-    const configured = Number(process.env.AUTH_REFRESH_INACTIVITY_DAYS ?? DEFAULT_REFRESH_INACTIVITY_DAYS);
-    const days = Number.isFinite(configured) ? Math.max(1, Math.min(30, configured)) : DEFAULT_REFRESH_INACTIVITY_DAYS;
-    return days * 24 * 60 * 60 * 1000;
-  }
-
   private refreshTokenHash(token: string) {
     return createHash('sha256').update(token).digest('hex');
   }
@@ -78,7 +72,7 @@ export class AuthService {
 
   private async createRefreshSession(user: User) {
     const refreshToken = randomBytes(48).toString('base64url');
-    const refreshExpiresAt = new Date(Date.now() + this.refreshInactivityMs());
+    const refreshExpiresAt = new Date(Date.now() + sessionInactivityMs());
     await this.prisma.authSession.create({
       data: {
         userId: user.id,
@@ -167,7 +161,7 @@ export class AuthService {
 
     // A rotação atômica impede reutilização do token anterior.
     const nextRefreshToken = randomBytes(48).toString('base64url');
-    const nextRefreshExpiresAt = new Date(now.getTime() + this.refreshInactivityMs());
+    const nextRefreshExpiresAt = new Date(now.getTime() + sessionInactivityMs());
     const rotated = await this.prisma.authSession.updateMany({
       where: {
         id: session.id,

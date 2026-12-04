@@ -39,6 +39,11 @@ export function useGridAudio(apiUrl: string, token: string | null, liveIds: stri
       const data = await request<StreamUrls>(credentials.apiUrl,
         `/camera-stream/${encodeURIComponent(id)}/urls?viewMode=grid-audio`, credentials.token, { signal: abort.signal });
       if (current !== generation.current || abort.signal.aborted) return;
+      if (data.liveDiagnostics?.audioAvailable === false) {
+        stop();
+        showAppNotice('Áudio indisponível', data.liveDiagnostics.compatibility?.message ?? 'Esta câmera não está enviando som.', 'info');
+        return;
+      }
       const uri = authenticatedMediaUrl(data.protocols?.hlsUrl, credentials.apiUrl, data.streamToken);
       const whep = data.protocols?.whepUrl ?? (data.protocols?.webrtcUrl ? data.protocols.webrtcUrl.replace(/\/+$/, '') + '/whep' : null);
       const whepUri = authenticatedMediaUrl(whep, credentials.apiUrl, data.streamToken);
